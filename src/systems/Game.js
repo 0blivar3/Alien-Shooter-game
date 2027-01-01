@@ -19,11 +19,11 @@ export class Game{
  }
  start(){this.resetWorld();this.active=true;this.paused=false;this.audio.init();this.clock.start();}
  reset(){this.resetWorld();this.active=true;this.paused=false;this.elapsed=0;this.clock.start();}
- resetWorld(){if(this.world)this.scene.remove(this.world.group);if(this.player)this.scene.remove(this.player.root);if(this.enemies)this.enemies.dispose();if(this.weapon)this.weapon.dispose();this.world=createFacility(this.scene);this.player=new Player(this.scene);this.enemies=new EnemyDirector(this);this.weapon=new Weapon(this);this.elapsed=0;}
+ resetWorld(){if(this.world){this.scene.remove(this.world.group);this.world.dispose();}if(this.player){this.scene.remove(this.player.root);this.player.dispose();}if(this.enemies)this.enemies.dispose();if(this.weapon)this.weapon.dispose();this.world=createFacility(this.scene);this.player=new Player(this.scene);this.enemies=new EnemyDirector(this);this.weapon=new Weapon(this);this.elapsed=0;}
  lock(){this.renderer.domElement.requestPointerLock?.();}
  pause(){this.paused=true;document.exitPointerLock?.();}
  resume(){this.paused=false;this.lock();this.clock.getDelta();}
  aim(){this.raycaster.setFromCamera(this.mouse,this.camera);const p=new THREE.Vector3();this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),p);return p;}
- update(dt){if(!this.active||this.paused)return;this.elapsed+=dt;const aim=this.aim();this.player.update(dt,this.keys,aim);this.weapon.update(dt,this.keys,this.shooting,aim);this.enemies.update(dt,this.player.position);const p=this.player.position;this.camera.position.lerp(new THREE.Vector3(p.x,17,p.z+17),1-Math.exp(-dt*4));this.camera.lookAt(p.x,0,p.z);this.world.update(dt);this.onHud?.({hp:this.player.hp,armor:this.player.armor,mag:this.weapon.mag,reserve:this.weapon.reserve,enemies:this.enemies.count,time:new Date(this.elapsed*1000).toISOString().slice(14,19)});}
+ update(dt){if(!this.active||this.paused)return;this.elapsed+=dt;const aim=this.aim();this.player.update(dt,this.keys,aim,this.world.colliders);this.weapon.update(dt,this.keys,this.shooting,aim);this.enemies.update(dt,this.player.position,this.world.colliders);const p=this.player.position;this.camera.position.lerp(new THREE.Vector3(p.x,17,p.z+17),1-Math.exp(-dt*4));this.camera.lookAt(p.x,0,p.z);this.world.update(dt);this.onHud?.({hp:this.player.hp,armor:this.player.armor,mag:this.weapon.mag,reserve:this.weapon.reserve,enemies:this.enemies.count,time:new Date(this.elapsed*1000).toISOString().slice(14,19)});}
  animate=()=>{requestAnimationFrame(this.animate);const dt=Math.min(this.clock.getDelta(),.04);this.update(dt);this.renderer.render(this.scene,this.camera);};
 }
