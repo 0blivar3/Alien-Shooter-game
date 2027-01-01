@@ -13,6 +13,7 @@ class Enemy {
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
+  this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
   const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });
@@ -86,18 +87,20 @@ class Enemy {
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
   if(this.attackFlash===0){this.shellMaterial.emissive.setHex(0x000000);this.shellMaterial.emissiveIntensity=0;}
   const delta=new THREE.Vector3(target.x-this.root.position.x,0,target.z-this.root.position.z), distance=delta.length();
+  const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
+  // Visibility is only needed near attack range or during an active windup.
+  const needsVisibility=this.attackWindup>0 || distance<=this.stats.range+.75;
+  const visible=needsVisibility ? this.hasLineOfSight(target,occluders) : false;
   if(this.attackWindup>0){
    this.attackWindup=Math.max(0,this.attackWindup-dt);
    if(this.attackWindup===0){
     this.root.scale.setScalar(this.stats.scale);
-    if(this.hasLineOfSight(target,occluders)) {
+    if(visible) {
      if(this.type==='spitter') director.spawnAcid(this.root.position,target);
      else if(distance<=this.stats.range+0.35) player.takeDamage(this.attackDamage);
     }
    }
   }
-  const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
-  const visible = this.hasLineOfSight(target,occluders);
   if(visible && distance<=this.stats.range && (this.type!=='spitter'||distance>=3.5)){
    if(this.attackCooldown<=0&&this.attackWindup<=0){this.attackCooldown=this.stats.cooldown;this.attackWindup=this.type==='spitter'?.48:this.type==='runner'?.15:.24;this.root.scale.set(this.stats.scale*1.1,this.stats.scale*.88,this.stats.scale*1.1);}
    if(this.type!=='spitter'||distance>=desiredRange) return;
@@ -111,12 +114,18 @@ class Enemy {
  }
  hasLineOfSight(target,occluders){
   if(!occluders.length)return true;
-  const origin=this.root.position.clone(); origin.y=.72;
-  const destination=new THREE.Vector3(target.x,.85,target.z);
-  const delta=destination.sub(origin); const distance=delta.length();
+  this.losOrigin.set(this.root.position.x,.72,this.root.position.z);
+  this.losTarget.set(target.x,.85,target.z);
+  this.losDirection.subVectors(this.losTarget,this.losOrigin);
+  const distance=this.losDirection.length();
   if(distance<.001)return true;
-  const ray=new THREE.Raycaster(origin,delta.normalize(),0,Math.max(0,distance-.25));
-  return ray.intersectObjects(occluders,false).length===0;
+  this.losDirection.multiplyScalar(1/distance);
+  this.losRaycaster.set(this.losOrigin,this.losDirection);
+  this.losRaycaster.near=0;
+  this.losRaycaster.far=Math.max(0,distance-.25);
+  this.losHits.length=0;
+  this.losRaycaster.intersectObjects(occluders,false,this.losHits);
+  return this.losHits.length===0;
  }
  dispose(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});}
 }
