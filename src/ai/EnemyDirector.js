@@ -11,7 +11,7 @@ class Enemy {
  constructor(scene, pos, type = 'stalker') {
   this.scene = scene; this.type = type; this.stats = ARCHETYPES[type];
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
-  this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0;
+  this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
@@ -22,9 +22,9 @@ class Enemy {
   const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x,y,z); o.castShadow = true; o.userData.enemy = this; this.root.add(o); if (!this.corpseMaterials.includes(m)) this.corpseMaterials.push(m); return o; };
   const bulky = type === 'brute';
   const body = add(new THREE.SphereGeometry(bulky ? .78 : type === 'runner' ? .38 : .48, 18, 14), shell, 0, bulky ? .66 : .56, 0);
-  body.scale.set(1, 1.1, 1.3); body.userData.hitZone = 'body';
+  body.scale.set(1, 1.1, 1.3); body.userData.hitZone = 'body'; this.bodyMesh = body;
   const head = add(new THREE.SphereGeometry(type === 'spitter' ? .34 : .28, 14, 12), dark, 0, .79, -.4);
-  head.userData.hitZone = 'head';
+  head.userData.hitZone = 'head'; this.headMesh = head;
   for (const x of [-.16,.16]) { const eyeMesh = add(new THREE.SphereGeometry(.065, 8, 8), eye, x, .86, -.65); eyeMesh.userData.hitZone = 'head'; }
   if (type === 'spitter') {
    add(new THREE.SphereGeometry(.25, 12, 10), eye, 0, .45, -.55);
@@ -40,7 +40,7 @@ class Enemy {
  }
  damage(value, direction = null) {
   if (this.dead) return;
-  this.hp -= value; this.attackFlash = .18; this.hitStun = Math.max(this.hitStun, .09);
+  this.hp -= value; this.attackFlash = .18; this.hitStun = Math.max(this.hitStun, .09); this.reactionTimer = .2;
   if (direction) this.knockback.addScaledVector(direction, this.type === 'brute' ? 1.15 : 2.1);
   this.shellMaterial.emissive.setHex(0x7a2418); this.shellMaterial.emissiveIntensity = 1.8;
   if (this.hp <= 0) { this.dead = true; this.dying = true; this.deathTimer = .85; }
@@ -49,7 +49,7 @@ class Enemy {
   for (const b of colliders) { const nx=THREE.MathUtils.clamp(x,b.minX,b.maxX), nz=THREE.MathUtils.clamp(z,b.minZ,b.maxZ); if ((x-nx)**2+(z-nz)**2<this.radius*this.radius) return true; }
   return false;
  }
- update(dt,target,colliders,player,director) {
+ update(dt,target,colliders,player,director,occluders=[]) {
   if (this.dying) {
    this.deathTimer -= dt;
    const t = THREE.MathUtils.clamp(1 - this.deathTimer/.85, 0, 1);
@@ -70,6 +70,12 @@ class Enemy {
    return;
   }
   this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);
+  this.reactionTimer = Math.max(0,this.reactionTimer-dt);
+  const reaction = this.reactionTimer > 0 ? Math.sin((this.reactionTimer/.2)*Math.PI) : 0;
+  if (this.type === 'runner') this.bodyMesh.rotation.x = reaction*.48;
+  else if (this.type === 'brute') this.bodyMesh.rotation.z = reaction*.22;
+  else if (this.type === 'spitter') this.headMesh.rotation.z = reaction*.38;
+  else this.headMesh.rotation.x = -reaction*.42;
   if (this.hitStun > 0) {
    this.hitStun = Math.max(0,this.hitStun-dt);
    this.root.position.addScaledVector(this.knockback,dt);
@@ -84,12 +90,15 @@ class Enemy {
    this.attackWindup=Math.max(0,this.attackWindup-dt);
    if(this.attackWindup===0){
     this.root.scale.setScalar(this.stats.scale);
-    if(this.type==='spitter') director.spawnAcid(this.root.position,target);
-    else if(distance<=this.stats.range+0.35) player.takeDamage(this.attackDamage);
+    if(this.hasLineOfSight(target,occluders)) {
+     if(this.type==='spitter') director.spawnAcid(this.root.position,target);
+     else if(distance<=this.stats.range+0.35) player.takeDamage(this.attackDamage);
+    }
    }
   }
   const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
-  if(distance<=this.stats.range && (this.type!=='spitter'||distance>=3.5)){
+  const visible = this.hasLineOfSight(target,occluders);
+  if(visible && distance<=this.stats.range && (this.type!=='spitter'||distance>=3.5)){
    if(this.attackCooldown<=0&&this.attackWindup<=0){this.attackCooldown=this.stats.cooldown;this.attackWindup=this.type==='spitter'?.48:this.type==='runner'?.15:.24;this.root.scale.set(this.stats.scale*1.1,this.stats.scale*.88,this.stats.scale*1.1);}
    if(this.type!=='spitter'||distance>=desiredRange) return;
   }
@@ -99,6 +108,15 @@ class Enemy {
   let chosen=null,best=-Infinity;
   for(const d of candidates){const nx=this.root.position.x+d.x*this.speed*dt,nz=this.root.position.z+d.z*this.speed*dt;if(this.collides(nx,nz,colliders))continue;const dist=Math.hypot(target.x-nx,target.z-nz);const score=(this.type==='spitter'?-Math.abs(dist-desiredRange):d.dot(delta)*2-dist*.025);if(score>best){best=score;chosen=d;}}
   if(chosen){this.root.position.x+=chosen.x*this.speed*dt;this.root.position.z+=chosen.z*this.speed*dt;this.root.rotation.y=Math.atan2(chosen.x,chosen.z);}
+ }
+ hasLineOfSight(target,occluders){
+  if(!occluders.length)return true;
+  const origin=this.root.position.clone(); origin.y=.72;
+  const destination=new THREE.Vector3(target.x,.85,target.z);
+  const delta=destination.sub(origin); const distance=delta.length();
+  if(distance<.001)return true;
+  const ray=new THREE.Raycaster(origin,delta.normalize(),0,Math.max(0,distance-.25));
+  return ray.intersectObjects(occluders,false).length===0;
  }
  dispose(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});}
 }
@@ -129,8 +147,8 @@ export class EnemyDirector {
    if(p.life<=0){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();this.projectiles.splice(i,1);}
   }
  }
- update(dt,pos,colliders=[],player){
-  for(const e of this.enemies)e.update(dt,pos,colliders,player,this);
+ update(dt,pos,colliders=[],player,occluders=[]){
+  for(const e of this.enemies)e.update(dt,pos,colliders,player,this,occluders);
   this.updateProjectiles(dt,player,colliders);
   this.count=this.enemies.filter(e=>!e.dead).length;
  }
