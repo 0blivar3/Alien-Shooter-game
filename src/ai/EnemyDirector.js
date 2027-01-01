@@ -12,7 +12,7 @@ class Enemy {
   this.scene = scene; this.type = type; this.stats = ARCHETYPES[type];
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0;
-  this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0;
+  this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
   const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });
@@ -66,7 +66,7 @@ class Enemy {
    this.corpseTimer = Math.max(0, this.corpseTimer-dt);
    const opacity = THREE.MathUtils.clamp(this.corpseTimer/.9, 0, 1);
    for (const material of this.corpseMaterials) material.opacity = opacity;
-   if (this.corpseTimer <= 0) this.dispose();
+   if (this.corpseTimer <= 0 && !this.corpseRemoved) { this.dispose(); this.corpseRemoved = true; }
    return;
   }
   this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);
