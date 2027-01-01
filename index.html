@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XENOMORPH: OUTBREAK</title><link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="menu" class="screen"><div class="brand">XENOMORPH<span>:</span> OUTBREAK</div><div class="kicker">K-19 RESEARCH FACILITY // CONTAINMENT BREACH</div><p>Response team KESTREL has lost contact with the lower laboratory. Secure the sector. Do not let anything reach the surface.</p><button id="deploy">DEPLOY</button><small>WASD MOVE · MOUSE AIM · LMB FIRE · R RELOAD · SHIFT SPRINT · ESC PAUSE</small></div>
+<div id="hud" class="hidden"><header><span>KESTREL // FIELD HUD</span><span id="objective">OBJECTIVE: ELIMINATE HOSTILES</span><span id="timer">00:00</span></header><div class="reticle"></div><div class="bottom"><div class="vitals"><span>VITALS <b id="hp">100</b></span><i><em id="hpbar"></em></i><span>ARMOR <b id="armor">50</b></span><i><em id="armorbar"></em></i></div><div class="ammo"><label>ASSAULT RIFLE / 5.56 NATO</label><strong id="ammo">30 <small>/ 120</small></strong></div></div><div id="alert">HOSTILES DETECTED</div></div>
+<div id="pause" class="screen hidden"><div class="brand">SYSTEM <span>PAUSED</span></div><button id="resume">RESUME DEPLOYMENT</button><button id="restart">RESTART SECTOR</button></div>
+<script type="module" src="./src/main.js"></script>
+</body></html>

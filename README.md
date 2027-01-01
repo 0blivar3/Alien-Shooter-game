@@ -1,0 +1,22 @@
+# XENOMORPH: OUTBREAK
+A modular browser-based 3D top-down sci-fi shooter.
+
+## Run locally
+Serve this directory over HTTP (ES modules do not run reliably from file://):
+```bash
+python -m http.server 8080
+```
+Open http://localhost:8080. Three.js is loaded from jsDelivr, so internet access is required.
+
+## Controls
+WASD move · Mouse aim · LMB fire · R reload · Shift sprint · Esc pause
+
+## Current implementation
+- Three.js renderer, ACES tone mapping, exponential fog and shadow maps
+- Procedural industrial facility blockout, point lights and flicker
+- Follow camera, mouse aim and player movement
+- Assault rifle, reload, raycast hit detection and tracer visuals
+- Basic enemy pursuit AI and health
+- HUD, deployment/pause/restart screens and synthesized Web Audio feedback
+
+This is an early playable foundation. The next milestones are collision/navigation, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.
