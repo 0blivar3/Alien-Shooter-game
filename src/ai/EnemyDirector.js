@@ -151,7 +151,7 @@ export class EnemyDirector {
    const p=this.projectiles[i],next=p.mesh.position.clone().addScaledVector(p.velocity,dt);p.life-=dt;
    const blocked=colliders.some(b=>next.x>=b.minX&&next.x<=b.maxX&&next.z>=b.minZ&&next.z<=b.maxZ);
    if(Math.hypot(next.x-player.position.x,next.z-player.position.z)<.62){player.takeDamage(p.damage);p.life=0;}
-   else if(blocked){this.spawnAcidPool(next);p.life=0;}
+   else if(blocked){this.spawnAcidPool(p.mesh.position);p.life=0;}
    else p.mesh.position.copy(next);
    if(p.life<=0){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();this.projectiles.splice(i,1);}
   }
