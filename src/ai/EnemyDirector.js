@@ -137,7 +137,7 @@ class Enemy {
   if(!waypoint){
    if(this.awareness==='investigate'&&effectiveDistance<1.15){this.awareness='search';this.searchTimer=Math.min(this.searchTimer,2.4);this.repathTimer=1;return;}
    if(this.awareness==='search'&&effectiveDistance<1.35){this.root.rotation.y+=dt*.8;return;}
-   if(this.awareness==='patrol'){this.repathTimer=0;return;}
+   if(this.awareness==='patrol'){this.repathTimer=.55;return;}
    const goalDelta=new THREE.Vector3(effectiveTarget.x-this.root.position.x,0,effectiveTarget.z-this.root.position.z),side=new THREE.Vector3(-goalDelta.z,0,goalDelta.x);
    const candidates=[goalDelta,goalDelta.clone().addScaledVector(side,.85).normalize(),goalDelta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];
    let chosen=null,best=-Infinity;

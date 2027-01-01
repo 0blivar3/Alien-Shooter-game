@@ -17,7 +17,9 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug ·
 - Follow camera, mouse aim and player movement
 - Assault rifle, reload, raycast hit detection and tracer visuals
 - Four alien archetypes with melee and acid projectile attacks
-- Enemy A* navigation around facility walls and solid props, with staggered route refresh\n- Enemy squad spacing, flanking positions, sound investigation and last-known-player search
+- Enemy A* navigation around facility walls and solid props, with staggered route refresh
+- Enemy patrol routes, squad spacing, flanking positions, sound investigation and last-known-player search
+- Sound propagation attenuated by solid walls; F3 toggles AI path and goal debug
 - Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
 - Acid impacts leave short-lived damaging floor pools
 - HUD, deployment/pause/restart screens and synthesized Web Audio feedback
