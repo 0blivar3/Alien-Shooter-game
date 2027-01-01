@@ -14,15 +14,18 @@ class Enemy {
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0;
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
+  this.corpseMaterials = [];
   const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x101815, roughness: .24 });
   const eye = new THREE.MeshStandardMaterial({ color: type === 'spitter' ? 0xb9ff48 : 0xff5942, emissive: type === 'spitter' ? 0x5b9c16 : 0x9c2015, emissiveIntensity: 2.2 });
   this.shellMaterial = shell; this.legs = [];
-  const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x,y,z); o.castShadow = true; o.userData.enemy = this; this.root.add(o); return o; };
+  const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x,y,z); o.castShadow = true; o.userData.enemy = this; this.root.add(o); if (!this.corpseMaterials.includes(m)) this.corpseMaterials.push(m); return o; };
   const bulky = type === 'brute';
-  add(new THREE.SphereGeometry(bulky ? .78 : type === 'runner' ? .38 : .48, 18, 14), shell, 0, bulky ? .66 : .56, 0).scale.set(1, 1.1, 1.3);
-  add(new THREE.SphereGeometry(type === 'spitter' ? .34 : .28, 14, 12), dark, 0, .79, -.4);
-  for (const x of [-.16,.16]) add(new THREE.SphereGeometry(.065, 8, 8), eye, x, .86, -.65);
+  const body = add(new THREE.SphereGeometry(bulky ? .78 : type === 'runner' ? .38 : .48, 18, 14), shell, 0, bulky ? .66 : .56, 0);
+  body.scale.set(1, 1.1, 1.3); body.userData.hitZone = 'body';
+  const head = add(new THREE.SphereGeometry(type === 'spitter' ? .34 : .28, 14, 12), dark, 0, .79, -.4);
+  head.userData.hitZone = 'head';
+  for (const x of [-.16,.16]) { const eyeMesh = add(new THREE.SphereGeometry(.065, 8, 8), eye, x, .86, -.65); eyeMesh.userData.hitZone = 'head'; }
   if (type === 'spitter') {
    add(new THREE.SphereGeometry(.25, 12, 10), eye, 0, .45, -.55);
    for (const x of [-.3,.3]) add(new THREE.ConeGeometry(.12,.5,7), shell, x, .9, .2).rotation.z = x > 0 ? -.55 : .55;
@@ -53,10 +56,19 @@ class Enemy {
    this.root.rotation.z = (this.type === 'runner' ? -.9 : 1.25) * t;
    this.root.position.y = -.28*t;
    this.root.scale.set(this.stats.scale*(1-.22*t), this.stats.scale*(1-.78*t), this.stats.scale*(1-.22*t));
-   if (this.deathTimer <= 0) { this.dying = false; this.corpseTimer = 4; this.scene.remove(this.root); }
+   if (this.deathTimer <= 0) {
+    this.dying = false; this.corpseTimer = 4.5;
+    for (const material of this.corpseMaterials) { material.transparent = true; material.depthWrite = false; }
+   }
    return;
   }
-  if (this.dead) return;
+  if (this.dead) {
+   this.corpseTimer = Math.max(0, this.corpseTimer-dt);
+   const opacity = THREE.MathUtils.clamp(this.corpseTimer/.9, 0, 1);
+   for (const material of this.corpseMaterials) material.opacity = opacity;
+   if (this.corpseTimer <= 0) this.dispose();
+   return;
+  }
   this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);
   if (this.hitStun > 0) {
    this.hitStun = Math.max(0,this.hitStun-dt);
