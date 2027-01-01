@@ -12,7 +12,7 @@ export class Game{
   this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.setSize(innerWidth,innerHeight);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;host.appendChild(this.renderer.domElement);
   this.audio=new AudioSystem();this.keys=new Set();this.mouse=new THREE.Vector2();this.raycaster=new THREE.Raycaster();this.shooting=false;
   addEventListener('resize',()=>{this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();this.renderer.setSize(innerWidth,innerHeight);});
-  addEventListener('keydown',e=>this.keys.add(e.code));addEventListener('keyup',e=>this.keys.delete(e.code));
+  addEventListener('keydown',e=>{this.keys.add(e.code);if(e.code==='F3'&&!e.repeat&&this.enemies)this.enemies.setDebugVisible(!this.enemies.debugGroup.visible);});addEventListener('keyup',e=>this.keys.delete(e.code));
   this.renderer.domElement.addEventListener('mousemove',e=>{this.mouse.x=e.clientX/innerWidth*2-1;this.mouse.y=-(e.clientY/innerHeight)*2+1;});
   this.renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0)this.shooting=true;});addEventListener('mouseup',e=>{if(e.button===0)this.shooting=false;});
   this.renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());this.animate();

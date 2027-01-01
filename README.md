@@ -9,7 +9,7 @@ python -m http.server 8080
 Open http://localhost:8080. Three.js is loaded from jsDelivr, so internet access is required.
 
 ## Controls
-WASD move · Mouse aim · LMB fire · R reload · Shift sprint · Esc pause
+WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug · Esc pause
 
 ## Current implementation
 - Three.js renderer, ACES tone mapping, exponential fog and shadow maps
