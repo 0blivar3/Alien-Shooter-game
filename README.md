@@ -17,8 +17,8 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · Esc pause
 - Follow camera, mouse aim and player movement
 - Assault rifle, reload, raycast hit detection and tracer visuals
 - Four alien archetypes with melee and acid projectile attacks
-- Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
+- Enemy A* navigation around facility walls and solid props, with staggered route refresh\n- Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
 - Acid impacts leave short-lived damaging floor pools
 - HUD, deployment/pause/restart screens and synthesized Web Audio feedback
 
-This is an early playable foundation. The next milestones are collision/navigation, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.
+This is an early playable foundation. The next milestones are advanced tactical AI, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.

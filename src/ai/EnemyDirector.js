@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NavigationGrid } from './NavigationGrid.js';
 
 const ARCHETYPES = {
  runner: { hp: 34, speed: 3.45, radius: .34, damage: 7, cooldown: .92, color: 0x526b55, scale: .78, range: 1.15 },
@@ -13,7 +14,7 @@ class Enemy {
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
-  this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
+  this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);\n  this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
   const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });
@@ -88,6 +89,18 @@ class Enemy {
   if(this.attackFlash===0){this.shellMaterial.emissive.setHex(0x000000);this.shellMaterial.emissiveIntensity=0;}
   const delta=new THREE.Vector3(target.x-this.root.position.x,0,target.z-this.root.position.z), distance=delta.length();
   const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
+  this.repathTimer-=dt;
+  if(this.repathTimer<=0||this.pathIndex>=this.path.length){
+   this.repathTimer=.55+Math.random()*.25;
+   let goalX=target.x,goalZ=target.z;
+   if(this.type==='spitter'){
+    const away=new THREE.Vector3(this.root.position.x-target.x,0,this.root.position.z-target.z);
+    if(away.lengthSq()<.01)away.set(1,0,0);else away.normalize();
+    goalX+=away.x*desiredRange;goalZ+=away.z*desiredRange;
+   }
+   this.path=director.navigation.findPath(this.root.position.x,this.root.position.z,goalX,goalZ);
+   this.pathIndex=0;this.lastGoal.set(goalX,0,goalZ);
+  }
   // Visibility is only needed near attack range or during an active windup.
   const needsVisibility=this.attackWindup>0 || distance<=this.stats.range+.75;
   const visible=needsVisibility ? this.hasLineOfSight(target,occluders) : false;
@@ -106,11 +119,23 @@ class Enemy {
    if(this.type!=='spitter'||distance>=desiredRange) return;
   }
   if(distance<.001 || this.hitStun>0)return;
-  delta.normalize(); const side=new THREE.Vector3(-delta.z,0,delta.x);
-  const candidates=this.type==='spitter'?[delta.clone().negate(),side,side.clone().negate(),delta]:[delta,delta.clone().addScaledVector(side,.85).normalize(),delta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];
-  let chosen=null,best=-Infinity;
-  for(const d of candidates){const nx=this.root.position.x+d.x*this.speed*dt,nz=this.root.position.z+d.z*this.speed*dt;if(this.collides(nx,nz,colliders))continue;const dist=Math.hypot(target.x-nx,target.z-nz);const score=(this.type==='spitter'?-Math.abs(dist-desiredRange):d.dot(delta)*2-dist*.025);if(score>best){best=score;chosen=d;}}
-  if(chosen){this.root.position.x+=chosen.x*this.speed*dt;this.root.position.z+=chosen.z*this.speed*dt;this.root.rotation.y=Math.atan2(chosen.x,chosen.z);}
+  while(this.pathIndex<this.path.length&&this.root.position.distanceToSquared(this.path[this.pathIndex])<.42*.42)this.pathIndex++;
+  let waypoint=this.path[this.pathIndex];
+  if(!waypoint){
+   const side=new THREE.Vector3(-delta.z,0,delta.x);
+   const candidates=this.type==='spitter'?[delta.clone().negate(),side,side.clone().negate(),delta]:[delta,delta.clone().addScaledVector(side,.85).normalize(),delta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];
+   let chosen=null,best=-Infinity;
+   for(const d of candidates){const nx=this.root.position.x+d.x*this.speed*dt,nz=this.root.position.z+d.z*this.speed*dt;if(this.collides(nx,nz,colliders))continue;const dist=Math.hypot(target.x-nx,target.z-nz);const score=(this.type==='spitter'?-Math.abs(dist-desiredRange):d.dot(delta)*2-dist*.025);if(score>best){best=score;chosen=d;}}
+   if(chosen){this.root.position.x+=chosen.x*this.speed*dt;this.root.position.z+=chosen.z*this.speed*dt;this.root.rotation.y=Math.atan2(chosen.x,chosen.z);}
+   return;
+  }
+  const move=new THREE.Vector3(waypoint.x-this.root.position.x,0,waypoint.z-this.root.position.z);
+  if(move.lengthSq()<.0001)return;
+  move.normalize();
+  const nx=this.root.position.x+move.x*this.speed*dt,nz=this.root.position.z+move.z*this.speed*dt;
+  if(!this.collides(nx,nz,colliders)){
+   this.root.position.x=nx;this.root.position.z=nz;this.root.rotation.y=Math.atan2(move.x,move.z);
+  }else{this.repathTimer=0;}
  }
  hasLineOfSight(target,occluders){
   if(!occluders.length)return true;
@@ -132,7 +157,7 @@ class Enemy {
 
 export class EnemyDirector {
  constructor(game){
-  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];
+  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];this.navigation=new NavigationGrid(game.world.colliders);
   const composition=['stalker','runner','stalker','brute','runner','spitter','stalker','runner','stalker','spitter','brute','stalker'];
   composition.forEach((type,i)=>{const a=i/12*Math.PI*2,r=12+(i%3)*2;this.enemies.push(new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),type));});
   this.refresh();
