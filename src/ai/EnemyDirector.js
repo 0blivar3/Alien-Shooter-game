@@ -14,7 +14,8 @@ class Enemy {
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
-  this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);\n  this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
+  this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);
+  this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
   const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });

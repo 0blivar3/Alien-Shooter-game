@@ -79,7 +79,12 @@ export class NavigationGrid {
   findPath(startX,startZ,targetX,targetZ){
     const start=this.nearestWalkable(startX,startZ),goal=this.nearestWalkable(targetX,targetZ);
     if(start<0||goal<0)return [];
-    if(start===goal)return [new THREE.Vector3(targetX,0,targetZ)];
+    if(start===goal){
+      const [x,z]=this.coords(goal);
+      const tx=this.worldToCell(targetX),tz=this.worldToCell(targetZ);
+      const exact=this.inBounds(tx,tz)&&!this.blocked[this.index(tx,tz)]&&this.index(tx,tz)===goal;
+      return [new THREE.Vector3(exact?targetX:this.cellToWorld(x),0,exact?targetZ:this.cellToWorld(z))];
+    }
     this.g.fill(Infinity);this.parent.fill(-1);this.closed.fill(0);
     const open=new MinHeap();this.g[start]=0;open.push(start,this.heuristic(start,goal));
     let found=false;
