@@ -15,6 +15,7 @@ class Enemy {
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
   this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);
+  this.squadIndex = 0; this.awareness = 'idle'; this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.heardPosition = null;
   this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
@@ -89,15 +90,28 @@ class Enemy {
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
   if(this.attackFlash===0){this.shellMaterial.emissive.setHex(0x000000);this.shellMaterial.emissiveIntensity=0;}
   const delta=new THREE.Vector3(target.x-this.root.position.x,0,target.z-this.root.position.z), distance=delta.length();
+  this.visionTimer-=dt;
+  if(this.visionTimer<=0){
+   this.visionTimer=.18+Math.random()*.08;
+   if(distance<22&&this.hasLineOfSight(target,occluders)){
+    this.lastKnownPosition.set(target.x,0,target.z);this.awareness='chase';this.searchTimer=5.5;this.heardPosition=null;
+   }else if(this.awareness==='chase'){this.awareness='search';this.searchTimer=4;}
+  }
+  this.searchTimer=Math.max(0,this.searchTimer-dt);
+  if(this.searchTimer===0&&(this.awareness==='search'||this.awareness==='investigate'))this.awareness='idle';
+  const effectiveTarget=this.awareness==='chase'||this.awareness==='search'?this.lastKnownPosition:(this.awareness==='investigate'&&this.heardPosition?this.heardPosition:target);
   const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
   this.repathTimer-=dt;
   if(this.repathTimer<=0||this.pathIndex>=this.path.length){
    this.repathTimer=.55+Math.random()*.25;
-   let goalX=target.x,goalZ=target.z;
-   if(this.type==='spitter'){
+   const slotAngle=(this.squadIndex/Math.max(1,director.enemies.length))*Math.PI*2;
+   const slotRadius=this.type==='spitter'?desiredRange:1.05;
+   const goalBase=effectiveTarget;
+   let goalX=goalBase.x+Math.cos(slotAngle)*slotRadius,goalZ=goalBase.z+Math.sin(slotAngle)*slotRadius;
+   if(this.type==='spitter'&&this.awareness==='chase'){
     const away=new THREE.Vector3(this.root.position.x-target.x,0,this.root.position.z-target.z);
     if(away.lengthSq()<.01)away.set(1,0,0);else away.normalize();
-    goalX+=away.x*desiredRange;goalZ+=away.z*desiredRange;
+    goalX=target.x+away.x*desiredRange;goalZ=target.z+away.z*desiredRange;
    }
    this.path=director.navigation.findPath(this.root.position.x,this.root.position.z,goalX,goalZ);
    this.pathIndex=0;this.lastGoal.set(goalX,0,goalZ);
@@ -133,6 +147,8 @@ class Enemy {
   const move=new THREE.Vector3(waypoint.x-this.root.position.x,0,waypoint.z-this.root.position.z);
   if(move.lengthSq()<.0001)return;
   move.normalize();
+  move.add(director.getSeparation(this));
+  if(move.lengthSq()>.0001)move.normalize();
   const nx=this.root.position.x+move.x*this.speed*dt,nz=this.root.position.z+move.z*this.speed*dt;
   if(!this.collides(nx,nz,colliders)){
    this.root.position.x=nx;this.root.position.z=nz;this.root.rotation.y=Math.atan2(move.x,move.z);
@@ -158,12 +174,34 @@ class Enemy {
 
 export class EnemyDirector {
  constructor(game){
-  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];this.navigation=new NavigationGrid(game.world.colliders);
+  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];this.noiseEvents=[];this.navigation=new NavigationGrid(game.world.colliders);
   const composition=['stalker','runner','stalker','brute','runner','spitter','stalker','runner','stalker','spitter','brute','stalker'];
-  composition.forEach((type,i)=>{const a=i/12*Math.PI*2,r=12+(i%3)*2;this.enemies.push(new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),type));});
+  composition.forEach((type,i)=>{const a=i/12*Math.PI*2,r=12+(i%3)*2;const enemy=new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),type);enemy.squadIndex=i;this.enemies.push(enemy);});
   this.refresh();
  }
  refresh(){this.meshes=[];for(const e of this.enemies)if(!e.dead)e.root.traverse(o=>{if(o.isMesh)this.meshes.push(o);});this.count=this.enemies.filter(e=>!e.dead).length;}
+ emitNoise(position,radius=24){this.noiseEvents.push({position:position.clone(),radius,life:.45});}
+ getSeparation(enemy){
+  const force=new THREE.Vector3();
+  for(const other of this.enemies){
+   if(other===enemy||other.dead||other.dying)continue;
+   const dx=enemy.root.position.x-other.root.position.x,dz=enemy.root.position.z-other.root.position.z,d2=dx*dx+dz*dz;
+   if(d2>0&&d2<1.65*1.65){const d=Math.sqrt(d2),strength=(1.65-d)/1.65;force.x+=dx/d*strength;force.z+=dz/d*strength;}
+  }
+  return force.multiplyScalar(1.25);
+ }
+ updateNoise(dt){
+  for(let i=this.noiseEvents.length-1;i>=0;i--){
+   const event=this.noiseEvents[i];event.life-=dt;
+   if(event.life<=0){this.noiseEvents.splice(i,1);continue;}
+   for(const enemy of this.enemies){
+    if(enemy.dead||enemy.awareness==='chase')continue;
+    const dx=enemy.root.position.x-event.position.x,dz=enemy.root.position.z-event.position.z;
+    if(dx*dx+dz*dz>event.radius*event.radius)continue;
+    enemy.heardPosition.copy(event.position);enemy.lastKnownPosition.copy(event.position);enemy.awareness='investigate';enemy.searchTimer=4.5;enemy.repathTimer=0;
+   }
+  }
+ }
  find(mesh){return mesh?.userData?.enemy??null;}
  spawnAcid(origin,target){
   const material=new THREE.MeshBasicMaterial({color:0xb5ff42});
@@ -199,6 +237,7 @@ export class EnemyDirector {
   }
  }
  update(dt,pos,colliders=[],player,occluders=[]){
+  this.updateNoise(dt);
   for(const e of this.enemies)e.update(dt,pos,colliders,player,this,occluders);
   this.updateProjectiles(dt,player,colliders);
   this.count=this.enemies.filter(e=>!e.dead).length;
