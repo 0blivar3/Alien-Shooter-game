@@ -132,7 +132,7 @@ class Enemy {
 
 export class EnemyDirector {
  constructor(game){
-  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];
+  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];
   const composition=['stalker','runner','stalker','brute','runner','spitter','stalker','runner','stalker','spitter','brute','stalker'];
   composition.forEach((type,i)=>{const a=i/12*Math.PI*2,r=12+(i%3)*2;this.enemies.push(new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),type));});
   this.refresh();
@@ -151,9 +151,25 @@ export class EnemyDirector {
    const p=this.projectiles[i],next=p.mesh.position.clone().addScaledVector(p.velocity,dt);p.life-=dt;
    const blocked=colliders.some(b=>next.x>=b.minX&&next.x<=b.maxX&&next.z>=b.minZ&&next.z<=b.maxZ);
    if(Math.hypot(next.x-player.position.x,next.z-player.position.z)<.62){player.takeDamage(p.damage);p.life=0;}
-   else if(blocked)p.life=0;
+   else if(blocked){this.spawnAcidPool(next);p.life=0;}
    else p.mesh.position.copy(next);
    if(p.life<=0){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();this.projectiles.splice(i,1);}
+  }
+  this.updateAcidPools(dt,player);
+ }
+ spawnAcidPool(position){
+  if(this.acidPools.length>=8){const oldest=this.acidPools.shift();this.game.scene.remove(oldest.mesh);oldest.mesh.geometry.dispose();oldest.mesh.material.dispose();}
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(.72,.82,.045,20),new THREE.MeshStandardMaterial({color:0x9bd52b,emissive:0x355d0c,emissiveIntensity:.8,transparent:true,opacity:.72,roughness:.32,metalness:.05,depthWrite:false}));
+  mesh.position.set(position.x,.035,position.z);mesh.rotation.y=Math.random()*Math.PI*2;this.game.scene.add(mesh);
+  this.acidPools.push({mesh,life:5,tick:.35});
+ }
+ updateAcidPools(dt,player){
+  for(let i=this.acidPools.length-1;i>=0;i--){
+   const pool=this.acidPools[i];pool.life-=dt;pool.tick-=dt;
+   const fade=THREE.MathUtils.clamp(pool.life/.8,0,1);pool.mesh.material.opacity=.72*fade;
+   const dx=player.position.x-pool.mesh.position.x,dz=player.position.z-pool.mesh.position.z;
+   if(pool.tick<=0){pool.tick=.5;if(dx*dx+dz*dz<.72*.72)player.takeDamage(3);}
+   if(pool.life<=0){this.game.scene.remove(pool.mesh);pool.mesh.geometry.dispose();pool.mesh.material.dispose();this.acidPools.splice(i,1);}
   }
  }
  update(dt,pos,colliders=[],player,occluders=[]){
@@ -161,5 +177,5 @@ export class EnemyDirector {
   this.updateProjectiles(dt,player,colliders);
   this.count=this.enemies.filter(e=>!e.dead).length;
  }
- dispose(){for(const e of this.enemies)e.dispose();for(const p of this.projectiles){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();}this.projectiles.length=0;this.enemies.length=0;this.meshes.length=0;}
+ dispose(){for(const e of this.enemies)e.dispose();for(const p of this.projectiles){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();}this.projectiles.length=0;for(const pool of this.acidPools){this.game.scene.remove(pool.mesh);pool.mesh.geometry.dispose();pool.mesh.material.dispose();}this.acidPools.length=0;this.enemies.length=0;this.meshes.length=0;}
 }

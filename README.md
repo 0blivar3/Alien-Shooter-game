@@ -16,7 +16,9 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · Esc pause
 - Procedural industrial facility blockout, point lights and flicker
 - Follow camera, mouse aim and player movement
 - Assault rifle, reload, raycast hit detection and tracer visuals
-- Basic enemy pursuit AI and health
+- Four alien archetypes with melee and acid projectile attacks
+- Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
+- Acid impacts leave short-lived damaging floor pools
 - HUD, deployment/pause/restart screens and synthesized Web Audio feedback
 
 This is an early playable foundation. The next milestones are collision/navigation, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.
