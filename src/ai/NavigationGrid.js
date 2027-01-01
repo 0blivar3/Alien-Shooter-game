@@ -113,8 +113,11 @@ export class NavigationGrid {
       points.push(new THREE.Vector3(this.cellToWorld(x),0,this.cellToWorld(z)));
     }
     const [gx,gz]=this.coords(goal);
-    if(points.length)points[points.length-1].set(targetX,0,targetZ);
-    else points.push(new THREE.Vector3(this.cellToWorld(gx),0,this.cellToWorld(gz)));
+    const targetCellX=this.worldToCell(targetX),targetCellZ=this.worldToCell(targetZ);
+    const targetIsWalkable=this.inBounds(targetCellX,targetCellZ)&&!this.blocked[this.index(targetCellX,targetCellZ)]&&this.index(targetCellX,targetCellZ)===goal;
+    if(points.length){
+      if(targetIsWalkable)points[points.length-1].set(targetX,0,targetZ);
+    }else points.push(new THREE.Vector3(this.cellToWorld(gx),0,this.cellToWorld(gz)));
     return points;
   }
 }
