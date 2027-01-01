@@ -12,7 +12,7 @@ class Enemy {
   this.scene = scene; this.type = type; this.stats = ARCHETYPES[type];
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0;
-  this.animTime = Math.random() * Math.PI * 2; this.dead = false;
+  this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0;
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x101815, roughness: .24 });
@@ -47,7 +47,7 @@ class Enemy {
  }
  update(dt,target,colliders,player,director) {
   if (this.dead) return;
-  this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);
+  this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);\n  if (this.hitStun > 0) { this.hitStun = Math.max(0,this.hitStun-dt); this.root.position.addScaledVector(this.knockback,dt); this.knockback.multiplyScalar(Math.exp(-dt*10)); }
   this.legs.forEach((leg,i)=>{ leg.rotation.x = Math.sin(this.animTime + i*Math.PI) * .28; leg.rotation.z += Math.sin(this.animTime*.5+i)*dt*.08; });
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
@@ -66,7 +66,7 @@ class Enemy {
    if(this.attackCooldown<=0&&this.attackWindup<=0){this.attackCooldown=this.stats.cooldown;this.attackWindup=this.type==='spitter'?.48:this.type==='runner'?.15:.24;this.root.scale.set(this.stats.scale*1.1,this.stats.scale*.88,this.stats.scale*1.1);}
    if(this.type!=='spitter'||distance>=desiredRange) return;
   }
-  if(distance<.001)return;
+  if(distance<.001 || this.hitStun>0)return;
   delta.normalize(); const side=new THREE.Vector3(-delta.z,0,delta.x);
   const candidates=this.type==='spitter'?[delta.clone().negate(),side,side.clone().negate(),delta]:[delta,delta.clone().addScaledVector(side,.85).normalize(),delta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];
   let chosen=null,best=-Infinity;
