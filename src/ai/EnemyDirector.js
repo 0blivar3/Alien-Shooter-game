@@ -35,19 +35,34 @@ class Enemy {
    limb.rotation.z = x > 0 ? -.48 : .48; this.legs.push(limb);
   }
  }
- damage(value) {
+ damage(value, direction = null) {
   if (this.dead) return;
-  this.hp -= value; this.attackFlash = .13;
-  this.shellMaterial.emissive.setHex(0x7a2418); this.shellMaterial.emissiveIntensity = 1.5;
-  if (this.hp <= 0) { this.dead = true; this.scene.remove(this.root); }
+  this.hp -= value; this.attackFlash = .18; this.hitStun = Math.max(this.hitStun, .09);
+  if (direction) this.knockback.addScaledVector(direction, this.type === 'brute' ? 1.15 : 2.1);
+  this.shellMaterial.emissive.setHex(0x7a2418); this.shellMaterial.emissiveIntensity = 1.8;
+  if (this.hp <= 0) { this.dead = true; this.dying = true; this.deathTimer = .85; }
  }
  collides(x,z,colliders) {
   for (const b of colliders) { const nx=THREE.MathUtils.clamp(x,b.minX,b.maxX), nz=THREE.MathUtils.clamp(z,b.minZ,b.maxZ); if ((x-nx)**2+(z-nz)**2<this.radius*this.radius) return true; }
   return false;
  }
  update(dt,target,colliders,player,director) {
+  if (this.dying) {
+   this.deathTimer -= dt;
+   const t = THREE.MathUtils.clamp(1 - this.deathTimer/.85, 0, 1);
+   this.root.rotation.z = (this.type === 'runner' ? -.9 : 1.25) * t;
+   this.root.position.y = -.28*t;
+   this.root.scale.set(this.stats.scale*(1-.22*t), this.stats.scale*(1-.78*t), this.stats.scale*(1-.22*t));
+   if (this.deathTimer <= 0) { this.dying = false; this.corpseTimer = 4; this.scene.remove(this.root); }
+   return;
+  }
   if (this.dead) return;
-  this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);\n  if (this.hitStun > 0) { this.hitStun = Math.max(0,this.hitStun-dt); this.root.position.addScaledVector(this.knockback,dt); this.knockback.multiplyScalar(Math.exp(-dt*10)); }
+  this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);
+  if (this.hitStun > 0) {
+   this.hitStun = Math.max(0,this.hitStun-dt);
+   this.root.position.addScaledVector(this.knockback,dt);
+   this.knockback.multiplyScalar(Math.exp(-dt*10));
+  }
   this.legs.forEach((leg,i)=>{ leg.rotation.x = Math.sin(this.animTime + i*Math.PI) * .28; leg.rotation.z += Math.sin(this.animTime*.5+i)*dt*.08; });
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
