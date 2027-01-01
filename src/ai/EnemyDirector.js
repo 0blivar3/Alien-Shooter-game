@@ -105,7 +105,7 @@ class Enemy {
   const effectiveTarget=this.awareness==='patrol'?this.patrolTarget:this.lastKnownPosition;
   const effectiveDistance=Math.hypot(effectiveTarget.x-this.root.position.x,effectiveTarget.z-this.root.position.z);
   this.repathTimer-=dt;
-  if(this.repathTimer<=0||this.pathIndex>=this.path.length){
+  if(this.repathTimer<=0||(this.path.length>0&&this.pathIndex>=this.path.length)){
    this.repathTimer=.55+Math.random()*.25;
    const slotAngle=(this.squadIndex/Math.max(1,director.enemies.length))*Math.PI*2;
    const slotRadius=this.type==='spitter'?desiredRange:1.05;
