@@ -1,19 +1,111 @@
 import * as THREE from 'three';
-class Enemy{
- constructor(scene,pos,heavy=false){this.scene=scene;this.heavy=heavy;this.hp=heavy?125:55;this.speed=heavy?1.25:2.15;this.radius=heavy?.68:.46;this.attackDamage=heavy?17:9;this.attackCooldown=.5+Math.random()*.7;this.attackWindup=0;this.attackFlash=0;this.dead=false;this.root=new THREE.Group();this.root.position.copy(pos);scene.add(this.root);
- const shell=new THREE.MeshStandardMaterial({color:heavy?0x243c39:0x38504a,roughness:.32,metalness:.12}),dark=new THREE.MeshStandardMaterial({color:0x111b19,roughness:.2}),eye=new THREE.MeshStandardMaterial({color:0xff5942,emissive:0x9c2015,emissiveIntensity:2});this.shellMaterial=shell;
- const add=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.userData.enemy=this;this.root.add(o);return o;};
- add(new THREE.SphereGeometry(heavy?.72:.46,18,14),shell,0,.58,0).scale.set(1,1.1,1.35);add(new THREE.SphereGeometry(.29,14,12),dark,0,.78,-.43);for(const x of [-.15,.15])add(new THREE.SphereGeometry(.06,8,8),eye,x,.85,-.68);for(const x of [-.34,.34]){const limb=add(new THREE.CapsuleGeometry(.11,.55,3,6),shell,x,.27,.12);limb.rotation.z=x>0?-.5:.5;}
+
+const ARCHETYPES = {
+ runner: { hp: 34, speed: 3.45, radius: .34, damage: 7, cooldown: .92, color: 0x526b55, scale: .78, range: 1.15 },
+ stalker: { hp: 55, speed: 2.15, radius: .46, damage: 9, cooldown: 1.25, color: 0x38504a, scale: 1, range: 1.35 },
+ brute: { hp: 145, speed: 1.18, radius: .72, damage: 21, cooldown: 1.7, color: 0x243c39, scale: 1.35, range: 1.65 },
+ spitter: { hp: 48, speed: 1.55, radius: .43, damage: 12, cooldown: 2.25, color: 0x536044, scale: .96, range: 8.5 }
+};
+
+class Enemy {
+ constructor(scene, pos, type = 'stalker') {
+  this.scene = scene; this.type = type; this.stats = ARCHETYPES[type];
+  Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
+  this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0;
+  this.animTime = Math.random() * Math.PI * 2; this.dead = false;
+  this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
+  const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x101815, roughness: .24 });
+  const eye = new THREE.MeshStandardMaterial({ color: type === 'spitter' ? 0xb9ff48 : 0xff5942, emissive: type === 'spitter' ? 0x5b9c16 : 0x9c2015, emissiveIntensity: 2.2 });
+  this.shellMaterial = shell; this.legs = [];
+  const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x,y,z); o.castShadow = true; o.userData.enemy = this; this.root.add(o); return o; };
+  const bulky = type === 'brute';
+  add(new THREE.SphereGeometry(bulky ? .78 : type === 'runner' ? .38 : .48, 18, 14), shell, 0, bulky ? .66 : .56, 0).scale.set(1, 1.1, 1.3);
+  add(new THREE.SphereGeometry(type === 'spitter' ? .34 : .28, 14, 12), dark, 0, .79, -.4);
+  for (const x of [-.16,.16]) add(new THREE.SphereGeometry(.065, 8, 8), eye, x, .86, -.65);
+  if (type === 'spitter') {
+   add(new THREE.SphereGeometry(.25, 12, 10), eye, 0, .45, -.55);
+   for (const x of [-.3,.3]) add(new THREE.ConeGeometry(.12,.5,7), shell, x, .9, .2).rotation.z = x > 0 ? -.55 : .55;
+  }
+  const legCount = type === 'runner' ? 4 : 2;
+  for (let i=0;i<legCount;i++) {
+   const x = legCount === 4 ? (i<2 ? -.24 : .24) : (i===0 ? -.35 : .35);
+   const z = legCount === 4 ? (i%2 ? .3 : -.12) : .1;
+   const limb = add(new THREE.CapsuleGeometry(bulky?.17:.105, bulky?.65:.5, 3, 6), shell, x, .28, z);
+   limb.rotation.z = x > 0 ? -.48 : .48; this.legs.push(limb);
+  }
  }
- damage(v){if(this.dead)return;this.hp-=v;this.attackFlash=.12;this.shellMaterial.emissive.setHex(0x7a2418);this.shellMaterial.emissiveIntensity=1.4;if(this.hp<=0){this.dead=true;this.scene.remove(this.root);}}
- collides(x,z,colliders){const r=this.radius;for(const b of colliders){const nx=THREE.MathUtils.clamp(x,b.minX,b.maxX),nz=THREE.MathUtils.clamp(z,b.minZ,b.maxZ);if((x-nx)**2+(z-nz)**2<r*r)return true;}return false;}
- update(dt,target,colliders,player){if(this.dead)return;this.attackCooldown=Math.max(0,this.attackCooldown-dt);this.attackFlash=Math.max(0,this.attackFlash-dt);if(this.attackFlash===0){this.shellMaterial.emissive.setHex(0x000000);this.shellMaterial.emissiveIntensity=0;}const delta=new THREE.Vector3().subVectors(target,this.root.position);delta.y=0;const distance=delta.length();if(this.attackWindup>0){this.attackWindup=Math.max(0,this.attackWindup-dt);if(this.attackWindup===0){this.root.scale.set(1,1,1);if(distance<=1.65)player.takeDamage(this.attackDamage);}}if(distance<=1.35){if(this.attackCooldown<=0&&this.attackWindup<=0){this.attackCooldown=this.heavy?1.65:1.25;this.attackWindup=.22;this.root.scale.set(1.12,.9,1.12);}return;}if(distance<.001)return;delta.normalize();const side=new THREE.Vector3(-delta.z,0,delta.x);const candidates=[delta,delta.clone().addScaledVector(side,.85).normalize(),delta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];let chosen=null,best=-Infinity;for(const d of candidates){const nx=this.root.position.x+d.x*this.speed*dt,nz=this.root.position.z+d.z*this.speed*dt;if(this.collides(nx,nz,colliders))continue;const score=d.dot(delta)*2-Math.hypot(target.x-nx,target.z-nz)*.025;if(score>best){best=score;chosen=d;}}if(chosen){this.root.position.x+=chosen.x*this.speed*dt;this.root.position.z+=chosen.z*this.speed*dt;this.root.rotation.y=Math.atan2(chosen.x,chosen.z);}}
- dispose(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});}
+ damage(value) {
+  if (this.dead) return;
+  this.hp -= value; this.attackFlash = .13;
+  this.shellMaterial.emissive.setHex(0x7a2418); this.shellMaterial.emissiveIntensity = 1.5;
+  if (this.hp <= 0) { this.dead = true; this.scene.remove(this.root); }
+ }
+ collides(x,z,colliders) {
+  for (const b of colliders) { const nx=THREE.MathUtils.clamp(x,b.minX,b.maxX), nz=THREE.MathUtils.clamp(z,b.minZ,b.maxZ); if ((x-nx)**2+(z-nz)**2<this.radius*this.radius) return true; }
+  return false;
+ }
+ update(dt,target,colliders,player,director) {
+  if (this.dead) return;
+  this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);
+  this.legs.forEach((leg,i)=>{ leg.rotation.x = Math.sin(this.animTime + i*Math.PI) * .28; leg.rotation.z += Math.sin(this.animTime*.5+i)*dt*.08; });
+  this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
+  this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
+  if(this.attackFlash===0){this.shellMaterial.emissive.setHex(0x000000);this.shellMaterial.emissiveIntensity=0;}
+  const delta=new THREE.Vector3(target.x-this.root.position.x,0,target.z-this.root.position.z), distance=delta.length();
+  if(this.attackWindup>0){
+   this.attackWindup=Math.max(0,this.attackWindup-dt);
+   if(this.attackWindup===0){
+    this.root.scale.setScalar(this.stats.scale);
+    if(this.type==='spitter') director.spawnAcid(this.root.position,target);
+    else if(distance<=this.stats.range+0.35) player.takeDamage(this.attackDamage);
+   }
+  }
+  const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
+  if(distance<=this.stats.range && (this.type!=='spitter'||distance>=3.5)){
+   if(this.attackCooldown<=0&&this.attackWindup<=0){this.attackCooldown=this.stats.cooldown;this.attackWindup=this.type==='spitter'?.48:this.type==='runner'?.15:.24;this.root.scale.set(this.stats.scale*1.1,this.stats.scale*.88,this.stats.scale*1.1);}
+   if(this.type!=='spitter'||distance>=desiredRange) return;
+  }
+  if(distance<.001)return;
+  delta.normalize(); const side=new THREE.Vector3(-delta.z,0,delta.x);
+  const candidates=this.type==='spitter'?[delta.clone().negate(),side,side.clone().negate(),delta]:[delta,delta.clone().addScaledVector(side,.85).normalize(),delta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];
+  let chosen=null,best=-Infinity;
+  for(const d of candidates){const nx=this.root.position.x+d.x*this.speed*dt,nz=this.root.position.z+d.z*this.speed*dt;if(this.collides(nx,nz,colliders))continue;const dist=Math.hypot(target.x-nx,target.z-nz);const score=(this.type==='spitter'?-Math.abs(dist-desiredRange):d.dot(delta)*2-dist*.025);if(score>best){best=score;chosen=d;}}
+  if(chosen){this.root.position.x+=chosen.x*this.speed*dt;this.root.position.z+=chosen.z*this.speed*dt;this.root.rotation.y=Math.atan2(chosen.x,chosen.z);}
+ }
+ dispose(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});}
 }
-export class EnemyDirector{
- constructor(game){this.game=game;this.total=12;this.enemies=[];this.meshes=[];for(let i=0;i<12;i++){const a=i/12*Math.PI*2,r=12+(i%3)*2;this.enemies.push(new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),i%4===0));}this.refresh();}
+
+export class EnemyDirector {
+ constructor(game){
+  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];
+  const composition=['stalker','runner','stalker','brute','runner','spitter','stalker','runner','stalker','spitter','brute','stalker'];
+  composition.forEach((type,i)=>{const a=i/12*Math.PI*2,r=12+(i%3)*2;this.enemies.push(new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),type));});
+  this.refresh();
+ }
  refresh(){this.meshes=[];for(const e of this.enemies)if(!e.dead)e.root.traverse(o=>{if(o.isMesh)this.meshes.push(o);});this.count=this.enemies.filter(e=>!e.dead).length;}
  find(mesh){return mesh?.userData?.enemy??null;}
- update(dt,pos,colliders=[],player){for(const e of this.enemies)e.update(dt,pos,colliders,player);this.count=this.enemies.filter(e=>!e.dead).length;}
- dispose(){for(const e of this.enemies)e.dispose();this.enemies.length=0;this.meshes.length=0;}
+ spawnAcid(origin,target){
+  const material=new THREE.MeshBasicMaterial({color:0xb5ff42});
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),material);
+  mesh.position.copy(origin);mesh.position.y=.72;this.game.scene.add(mesh);
+  const direction=new THREE.Vector3(target.x-origin.x,0,target.z-origin.z).normalize();
+  this.projectiles.push({mesh,velocity:direction.multiplyScalar(7.5),life:3,damage:12});
+ }
+ updateProjectiles(dt,player,colliders){
+  for(let i=this.projectiles.length-1;i>=0;i--){
+   const p=this.projectiles[i],next=p.mesh.position.clone().addScaledVector(p.velocity,dt);p.life-=dt;
+   const blocked=colliders.some(b=>next.x>=b.minX&&next.x<=b.maxX&&next.z>=b.minZ&&next.z<=b.maxZ);
+   if(Math.hypot(next.x-player.position.x,next.z-player.position.z)<.62){player.takeDamage(p.damage);p.life=0;}
+   else if(blocked)p.life=0;
+   else p.mesh.position.copy(next);
+   if(p.life<=0){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();this.projectiles.splice(i,1);}
+  }
+ }
+ update(dt,pos,colliders=[],player){
+  for(const e of this.enemies)e.update(dt,pos,colliders,player,this);
+  this.updateProjectiles(dt,player,colliders);
+  this.count=this.enemies.filter(e=>!e.dead).length;
+ }
+ dispose(){for(const e of this.enemies)e.dispose();for(const p of this.projectiles){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();}this.projectiles.length=0;this.enemies.length=0;this.meshes.length=0;}
 }
