@@ -28,6 +28,8 @@ header{height:58px;padding:17px 24px;display:flex;justify-content:space-between;
 .reticle:before,.reticle:after{content:'';position:absolute;background:#e9ffff}
 .reticle:before{width:1px;height:15px;left:7px}
 .reticle:after{height:1px;width:15px;top:7px}
+#hit-confirm{position:absolute;left:50%;top:calc(50% - 27px);transform:translate(-50%,-50%) scale(.65);font:600 22px 'Barlow Condensed';color:#dffcff;text-shadow:0 0 8px #8be5e8;opacity:0;transition:opacity .06s,transform .06s}
+#hit-confirm.visible{opacity:1;transform:translate(-50%,-50%) scale(1.15)}
 .bottom{position:absolute;left:24px;right:24px;bottom:calc(20px + var(--safe-bottom));display:flex;justify-content:space-between;align-items:end;gap:12px}
 .vitals,.ammo{background:#061116cc;padding:12px 15px;border-left:2px solid var(--cyan);min-width:180px}
 .vitals span{font-size:11px;letter-spacing:.14em;color:#a8c1c2}

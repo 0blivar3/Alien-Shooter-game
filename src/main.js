@@ -89,6 +89,8 @@ if (game) {
     document.querySelector('#armor').textContent = Math.ceil(stats.armor);
     document.querySelector('#armorbar').style.width = (stats.armor / game.player.maxArmor * 100) + '%';
     document.querySelector('#ammo').innerHTML = stats.mag + ' <small>/ ' + stats.reserve + '</small>';
+    document.querySelector('#weapon-label').textContent = stats.weaponLabel;
+    document.querySelector('#hit-confirm').classList.toggle('visible', stats.hitConfirm > 0);
     document.querySelector('#alert').textContent = stats.enemies ? ('HOSTILES DETECTED // ' + stats.enemies) : 'SECTOR SECURE';
     document.querySelector('#timer').textContent = stats.time;
     document.querySelector('#damage-vignette').style.opacity = Math.min(.8, stats.damageFlash * 2.8);

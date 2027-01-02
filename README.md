@@ -15,7 +15,9 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug ·
 - Three.js renderer, ACES tone mapping, exponential fog and shadow maps
 - Procedural industrial facility blockout, point lights and flicker
 - Follow camera, mouse aim and player movement
-- Assault rifle, reload, raycast hit detection and tracer visuals
+- Three selectable weapons: assault rifle, combat shotgun and service pistol, each with independent magazines, reserves, fire rates and reload times
+- Weapon-specific pellet spread, effective range, muzzle flash colors, shot noise and bounded tracer effects
+- Hit-confirm feedback, raycast hit detection and head/body damage multipliers
 - Four alien archetypes with melee and acid projectile attacks
 - Enemy A* navigation around facility walls and solid props, with staggered route refresh
 - Role-based tactical AI: Runners flank, Stalkers reposition for ambush angles, Brutes push directly, and Spitters select firing lanes with clear line of sight and a complete A* route
