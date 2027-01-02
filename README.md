@@ -37,6 +37,8 @@ WASD move · Mouse aim · LMB fire · 1/2/3 switch weapons · Q cycle weapons ·
 - Brutes have destructible shoulder armor plates that absorb most incoming damage until shattered
 - Runner movement slows as its legs are severed; heavy impacts can briefly stagger larger aliens
 - Damaged Spitters leak cosmetic acid droplets and leave short-lived biological traces while recovering
+- Enemy silhouettes now have archetype-specific anatomy: Runner spines/claws, Stalker jaw/tail, and Spitter acid sacs
+- Brutes perform a telegraphed ground slam with a radial shockwave; Runners deal stronger leap-strike damage and Stalkers punish close-range openings
 - Distinct procedural death collapses for Runner, Stalker, Brute and Spitter archetypes
 - Telegraph rings warn of incoming melee and Spitter attacks; each alien type uses a distinct wind-up pose and timing, and taking a hit interrupts its pending attack
 - Acid impacts leave short-lived damaging floor pools
