@@ -9,7 +9,7 @@ python -m http.server 8080
 Open http://localhost:8080. Three.js is loaded from jsDelivr, so internet access is required.
 
 ## Controls
-WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug · Esc pause
+WASD move · Mouse aim · LMB fire · 1/2/3 switch weapons · Q cycle weapons · X toggle rifle ammunition · R reload · Shift sprint · F3 AI debug · Esc pause
 
 ## Current implementation
 - Three.js renderer, ACES tone mapping, exponential fog and shadow maps
@@ -17,6 +17,10 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug ·
 - Follow camera, mouse aim and player movement
 - Three selectable weapons: assault rifle, combat shotgun and service pistol, each with independent magazines, reserves, fire rates and reload times
 - Weapon-specific pellet spread, effective range, muzzle flash colors, shot noise and bounded tracer effects
+- Procedural weapon meshes for all three guns, animated recoil and subtle camera kick
+- Weapon-specific synthesized gunshot and reload sound profiles using Web Audio
+- Impact sparks on surfaces and aliens, with distinct visual signatures for armor-piercing rounds
+- Rifle ammunition toggle: standard rounds or armor-piercing rounds with a dedicated magazine and reserve; AP rounds deal increased damage to Brutes
 - Hit-confirm feedback, raycast hit detection and head/body damage multipliers
 - Four alien archetypes with melee and acid projectile attacks
 - Enemy A* navigation around facility walls and solid props, with staggered route refresh
