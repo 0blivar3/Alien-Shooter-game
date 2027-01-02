@@ -100,7 +100,7 @@ export class Weapon{
    if(worldHit&&(!enemyHit||worldHit.distance<enemyHit.distance)){
     end.copy(worldHit.point);hitType='world';
     const prop=worldHit.object;
-    if(prop.userData.explosive&&!prop.userData.detonated){prop.userData.detonated=true;prop.visible=false;this.game.enemies.detonate(worldHit.point,5.2,64,this.game.player);}
+    if(prop.userData.explosive&&!prop.userData.detonated){prop.userData.detonated=true;prop.visible=false;this.game.world.removeSolid(prop);this.game.enemies.detonate(worldHit.point,5.2,64,this.game.player);}\n    else if(prop.userData.electricalPanel&&!prop.userData.disabled){prop.userData.disabled=true;prop.visible=false;this.game.world.removeSolid(prop);if(prop.userData.indicator)prop.userData.indicator.visible=false;this.game.enemies.electrocute(worldHit.point,5.8,1.65);}
    }
    else if(enemyHit){
     end.copy(enemyHit.point);hitType='enemy';hitEnemy=enemyHit.object.userData.enemy;
