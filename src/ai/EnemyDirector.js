@@ -12,7 +12,7 @@ class Enemy {
  constructor(scene, pos, type = 'stalker') {
   this.scene = scene; this.type = type; this.stats = ARCHETYPES[type]; this.acidEnragedTimer = 0;
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
-  this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackWindupMax = 0; this.attackFlash = 0; this.reactionTimer = 0;
+  this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackWindupMax = 0; this.attackFlash = 0; this.reactionTimer = 0; this.reactionDuration = .2;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
   this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);
   this.squadIndex = 0; this.awareness = 'patrol'; this.reloadCheckTimer = Math.random()*.2; this.reloadPressureTimer = 0; this.underFireTimer = 0; this.coverCooldown = 0; this.threatPosition = new THREE.Vector3(); this.coverGoal = null; this.squadAlertCooldown = 0; this.tacticalCacheTimer = 0; this.tacticalCacheTarget = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachePosition = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachedGoal = null; this.homePosition = pos.clone(); this.patrolTarget = pos.clone(); this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.noiseResponseCooldown = 0;
@@ -57,7 +57,8 @@ class Enemy {
   this.hitReactionZone=zone||'body';
   this.hp -= value; this.attackFlash = .18;
   this.hitStun = Math.max(this.hitStun,zone==='head'?.14:zone==='limb'?.12:.09);
-  this.reactionTimer = zone==='head'?.3:zone==='limb'?.26:.2;
+  this.reactionDuration = zone==='head' ? .3 : zone==='limb' ? .26 : .2;
+  this.reactionTimer = this.reactionDuration;
   if (this.attackWindup > 0) { this.attackWindup = 0; this.attackIndicator.visible = false; this.root.scale.setScalar(this.stats.scale); }
   if (direction) this.knockback.addScaledVector(direction, this.type === 'brute' ? 1.15 : 2.1);
   this.shellMaterial.emissive.setHex(0x7a2418); this.shellMaterial.emissiveIntensity = 1.8;
@@ -118,7 +119,7 @@ class Enemy {
   }
   this.animTime += dt * (this.type === 'runner' ? 12 : this.type === 'brute' ? 4 : 7);
   this.reactionTimer = Math.max(0,this.reactionTimer-dt);
-  const reaction = this.reactionTimer > 0 ? Math.sin((this.reactionTimer/.2)*Math.PI) : 0;
+  const reaction = this.reactionTimer > 0 ? Math.sin((this.reactionTimer/this.reactionDuration)*Math.PI) : 0;
   if (this.type === 'runner') this.bodyMesh.rotation.x = reaction*.48;
   else if (this.type === 'brute') this.bodyMesh.rotation.z = reaction*.22;
   else if (this.type === 'spitter') this.headMesh.rotation.z = reaction*.38;
@@ -151,7 +152,7 @@ class Enemy {
   this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.reloadCheckTimer-=dt;this.reloadPressureTimer=Math.max(0,this.reloadPressureTimer-dt);this.underFireTimer=Math.max(0,this.underFireTimer-dt);this.coverCooldown=Math.max(0,this.coverCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
-  if(this.attackFlash===0){this.shellMaterial.emissive.setHex(this.type==='spitter'&&this.acidEnragedTimer>0?0x557d12:0x000000);this.shellMaterial.emissiveIntensity=this.type==='spitter'&&this.acidEnragedTimer>0?.8:0;}
+  if(this.attackFlash===0){this.shellMaterial.emissive.setHex(this.type==='spitter'&&this.acidEnragedTimer>0?0x557d12:0x000000);this.shellMaterial.emissiveIntensity=this.type==='spitter'&&this.acidEnragedTimer > 0 ? .8 : 0;}
   const delta=new THREE.Vector3(target.x-this.root.position.x,0,target.z-this.root.position.z), distance=delta.length();
   this.visionTimer-=dt;
   if(this.visionTimer<=0){
@@ -173,7 +174,7 @@ class Enemy {
   }
   const reloadPressure=this.reloadPressureTimer>0;
   const moveSpeed=this.speed*(reloadPressure?(this.type==='runner'?1.3:this.type==='stalker'?1.2:this.type==='brute'?1.08:1.04):1)*(this.type==='spitter'&&this.acidEnragedTimer>0?1.12:1);
-  const desiredRange=this.type==='spitter'?(this.acidEnragedTimer>0?6.4:5.7):this.stats.range*.78;
+  const desiredRange=this.type==='spitter' ? (this.acidEnragedTimer > 0 ? 6.4 : 5.7) : this.stats.range*.78;
   if(this.awareness==='patrol'&&this.root.position.distanceTo(this.patrolTarget)<1.05){const angle=Math.random()*Math.PI*2,radius=2.2+Math.random()*3.2;this.patrolTarget.set(this.homePosition.x+Math.cos(angle)*radius,0,this.homePosition.z+Math.sin(angle)*radius);this.repathTimer=0;}
   if(this.underFireTimer<=0)this.coverGoal=null;
   if(this.coverCooldown<=0&&this.underFireTimer>0&&this.awareness!=='patrol'&&this.type!=='brute'){
@@ -209,7 +210,7 @@ class Enemy {
   }
   if(visible && distance<=this.stats.range && (this.type!=='spitter'||distance>=3.5)){
    if(this.attackCooldown<=0&&this.attackWindup<=0){
-    this.attackCooldown=this.stats.cooldown*(this.type==='spitter'&&this.acidEnragedTimer>0?.82:1);
+    this.attackCooldown=this.stats.cooldown*(this.type==='spitter' && this.acidEnragedTimer > 0 ? .82 : 1);
     this.attackWindupMax=this.type==='spitter'?(this.acidEnragedTimer>0?.62:.72):this.type==='brute'?.62:this.type==='runner'?.28:.4;
     this.attackWindup=this.attackWindupMax;
     this.root.scale.set(this.stats.scale*1.08,this.stats.scale*.9,this.stats.scale*1.08);
