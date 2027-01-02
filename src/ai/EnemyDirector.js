@@ -15,7 +15,7 @@ class Enemy {
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
   this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);
-  this.squadIndex = 0; this.awareness = 'patrol'; this.homePosition = pos.clone(); this.patrolTarget = pos.clone(); this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.noiseResponseCooldown = 0;
+  this.squadIndex = 0; this.awareness = 'patrol'; this.homePosition = pos.clone(); this.patrolTarget = pos.clone(); this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.noiseResponseCooldown = 0; this.tacticalTimer = Math.random() * .5; this.tacticalGoal = pos.clone();
   this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
@@ -107,10 +107,11 @@ class Enemy {
   this.repathTimer-=dt;
   if(this.repathTimer<=0||(this.path.length>0&&this.pathIndex>=this.path.length)){
    this.repathTimer=.55+Math.random()*.25;
-   const slotAngle=(this.squadIndex/Math.max(1,director.enemies.length))*Math.PI*2;
-   const slotRadius=this.type==='spitter'?desiredRange:1.05;
    let goalX=effectiveTarget.x,goalZ=effectiveTarget.z;
-   if(this.awareness==='chase'){goalX+=Math.cos(slotAngle)*slotRadius;goalZ+=Math.sin(slotAngle)*slotRadius;if(this.type==='spitter'){const away=new THREE.Vector3(this.root.position.x-target.x,0,this.root.position.z-target.z);if(away.lengthSq()<.01)away.set(1,0,0);else away.normalize();goalX=target.x+away.x*desiredRange;goalZ=target.z+away.z*desiredRange;}}
+   if(this.awareness==='chase'){
+    const tactical=director.getTacticalGoal(this,target,desiredRange,occluders);
+    goalX=tactical.x;goalZ=tactical.z;
+   }
    this.path=director.navigation.findPath(this.root.position.x,this.root.position.z,goalX,goalZ);
    this.pathIndex=0;this.lastGoal.set(goalX,0,goalZ);director.updateDebugPath(this);
   }
@@ -175,7 +176,7 @@ class Enemy {
 
 export class EnemyDirector {
  constructor(game){
-  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];this.noiseCooldown=0;this.noiseRaycaster=new THREE.Raycaster();this.noiseOrigin=new THREE.Vector3();this.noiseDirection=new THREE.Vector3();this.noiseHits=[];this.navigation=new NavigationGrid(game.world.colliders);this.debugGroup=new THREE.Group();this.debugGroup.visible=false;game.scene.add(this.debugGroup);this.debugItems=[];
+  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];this.noiseCooldown=0;this.noiseRaycaster=new THREE.Raycaster();this.noiseOrigin=new THREE.Vector3();this.noiseDirection=new THREE.Vector3();this.noiseHits=[];this.tacticalRaycaster=new THREE.Raycaster();this.tacticalRayOrigin=new THREE.Vector3();this.tacticalRayDirection=new THREE.Vector3();this.tacticalHits=[];this.navigation=new NavigationGrid(game.world.colliders);this.debugGroup=new THREE.Group();this.debugGroup.visible=false;game.scene.add(this.debugGroup);this.debugItems=[];
   const composition=['stalker','runner','stalker','brute','runner','spitter','stalker','runner','stalker','spitter','brute','stalker'];
   composition.forEach((type,i)=>{const a=i/12*Math.PI*2,r=12+(i%3)*2;const enemy=new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),type);enemy.squadIndex=i;this.enemies.push(enemy);});
   for(const enemy of this.enemies){const material=new THREE.LineBasicMaterial({color:enemy.type==='spitter'?0xb9ff48:enemy.type==='brute'?0xff9b56:0x69dce0,transparent:true,opacity:.8});const line=new THREE.Line(new THREE.BufferGeometry(),material);this.debugGroup.add(line);const marker=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshBasicMaterial({color:material.color}));this.debugGroup.add(marker);this.debugItems.push({enemy,line,marker});}
@@ -203,6 +204,50 @@ export class EnemyDirector {
   const goal=enemy.path.length?enemy.path[enemy.path.length-1]:enemy.lastGoal;item.marker.position.set(goal.x,.18,goal.z);
  }
  setDebugVisible(visible){this.debugGroup.visible=visible;}
+ getTacticalGoal(enemy,target,desiredRange,occluders){
+  const dx=target.x-enemy.root.position.x,dz=target.z-enemy.root.position.z;
+  const distance=Math.hypot(dx,dz)||1,forwardX=dx/distance,forwardZ=dz/distance;
+  const sideX=-forwardZ,sideZ=forwardX;
+  const side=(enemy.squadIndex%2===0?1:-1);
+  if(enemy.type==='brute'){
+   return new THREE.Vector3(target.x-forwardX*1.05,0,target.z-forwardZ*1.05);
+  }
+  if(enemy.type==='runner'){
+   return new THREE.Vector3(target.x-sideX*side*2.35-forwardX*.65,0,target.z-sideZ*side*2.35-forwardZ*.65);
+  }
+  if(enemy.type==='stalker'){
+   const phase=(enemy.squadIndex%3-1)*.55;
+   return new THREE.Vector3(target.x+sideX*side*(3.0+phase)-forwardX*.8,0,target.z+sideZ*side*(3.0+phase)-forwardZ*.8);
+  }
+  // Spitters prefer a reachable firing lane at their effective range, not a wall-hidden point.
+  let best=null,bestScore=Infinity;
+  const base=Math.atan2(enemy.root.position.z-target.z,enemy.root.position.x-target.x);
+  for(let i=0;i<10;i++){
+   const angle=base+(i-4.5)*Math.PI/5;
+   const radius=desiredRange+(i%2)*.65;
+   const x=target.x+Math.cos(angle)*radius,z=target.z+Math.sin(angle)*radius;
+   const cell= this.navigation.nearestWalkable(x,z);
+   if(cell<0)continue;
+   const [cx,cz]=this.navigation.coords(cell);
+   const px=this.navigation.cellToWorld(cx),pz=this.navigation.cellToWorld(cz);
+   this.tacticalRayOrigin.set(px,.72,pz);
+   this.tacticalRayDirection.set(target.x-px,.13,target.z-pz);
+   const rayDistance=this.tacticalRayDirection.length();
+   if(rayDistance<.001)continue;
+   this.tacticalRayDirection.multiplyScalar(1/rayDistance);
+   this.tacticalRaycaster.set(this.tacticalRayOrigin,this.tacticalRayDirection);
+   this.tacticalRaycaster.near=0;this.tacticalRaycaster.far=Math.max(0,rayDistance-.3);
+   if(this.tacticalRaycaster.intersectObjects(occluders,false,this.tacticalHits).length){this.tacticalHits.length=0;continue;}
+   this.tacticalHits.length=0;
+   const travel=Math.hypot(px-enemy.root.position.x,pz-enemy.root.position.z);
+   const score=travel+Math.abs(radius-desiredRange)*1.8;
+   if(score<bestScore){bestScore=score;best=new THREE.Vector3(px,0,pz);}
+  }
+  if(best)return best;
+  const away=new THREE.Vector3(enemy.root.position.x-target.x,0,enemy.root.position.z-target.z);
+  if(away.lengthSq()<.01)away.set(1,0,0);else away.normalize();
+  return new THREE.Vector3(target.x+away.x*desiredRange,0,target.z+away.z*desiredRange);
+ }
  getSeparation(enemy){
   const force=new THREE.Vector3();
   for(const other of this.enemies){

@@ -18,10 +18,11 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug ·
 - Assault rifle, reload, raycast hit detection and tracer visuals
 - Four alien archetypes with melee and acid projectile attacks
 - Enemy A* navigation around facility walls and solid props, with staggered route refresh
-- Enemy patrol routes, squad spacing, flanking positions, sound investigation and last-known-player search
+- Role-based tactical AI: Runners flank, Stalkers reposition for ambush angles, Brutes push directly, and Spitters seek reachable firing lanes
+- Enemy patrol routes, squad spacing, sound investigation and last-known-player search
 - Sound propagation attenuated by solid walls; F3 toggles AI path and goal debug
 - Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
 - Acid impacts leave short-lived damaging floor pools
 - HUD, deployment/pause/restart screens and synthesized Web Audio feedback
 
-This is an early playable foundation. The next milestones are advanced tactical AI, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.
+This is an early playable foundation. The next milestones are advanced tactical coordination and cover-aware combat, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.
