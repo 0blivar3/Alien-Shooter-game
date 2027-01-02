@@ -19,7 +19,7 @@ export class Game{
  }
  start(){this.resetWorld();this.active=true;this.paused=false;this.audio.init();this.clock.start();}
  reset(){this.resetWorld();this.active=true;this.paused=false;this.elapsed=0;this.clock.start();}
- resetWorld(){this.gameOver=false;if(this.world){this.scene.remove(this.world.group);this.world.dispose();}if(this.player){this.scene.remove(this.player.root);this.player.dispose();}if(this.enemies)this.enemies.dispose();if(this.weapon)this.weapon.dispose();this.world=createFacility(this.scene);this.player=new Player(this.scene);this.enemies=new EnemyDirector(this);this.weapon=new Weapon(this);this.elapsed=0;}
+ resetWorld(){this.gameOver=false;if(this.world){this.scene.remove(this.world.group);this.world.dispose();}if(this.weapon)this.weapon.dispose();if(this.player){this.scene.remove(this.player.root);this.player.dispose();}if(this.enemies)this.enemies.dispose();this.world=createFacility(this.scene);this.player=new Player(this.scene);this.enemies=new EnemyDirector(this);this.weapon=new Weapon(this);this.elapsed=0;}
  lock(){this.renderer.domElement.requestPointerLock?.();}
  pause(){this.paused=true;document.exitPointerLock?.();}
  resume(){this.paused=false;this.lock();this.clock.getDelta();}
