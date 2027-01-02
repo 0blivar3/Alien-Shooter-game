@@ -32,6 +32,8 @@ WASD move · Mouse aim · LMB fire · 1/2/3 switch weapons · Q cycle weapons ·
 - Sound propagation attenuated by solid walls; F3 toggles AI path and goal debug
 - Enemy line-of-sight checks, head/body/limb hit zones, localized hit reactions, knockback and fading corpses
 - Sustained limb damage can sever alien legs; detached parts tumble with simple physics, bounce, fade and dispose their resources
+- Biological hit sprays and short-lived floor splatters vary by alien archetype and hit zone; deaths trigger a larger burst
+- Damaged Spitters enter a brief acid-enraged state: brighter bioluminescence, faster repositioning and quicker acid attacks
 - Distinct procedural death collapses for Runner, Stalker, Brute and Spitter archetypes
 - Telegraph rings warn of incoming melee and Spitter attacks; each alien type uses a distinct wind-up pose and timing, and taking a hit interrupts its pending attack
 - Acid impacts leave short-lived damaging floor pools
