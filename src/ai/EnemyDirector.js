@@ -15,7 +15,7 @@ class Enemy {
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
   this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);
-  this.squadIndex = 0; this.awareness = 'patrol'; this.squadAlertCooldown = 0; this.tacticalCacheTimer = 0; this.tacticalCacheTarget = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachePosition = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachedGoal = null; this.homePosition = pos.clone(); this.patrolTarget = pos.clone(); this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.noiseResponseCooldown = 0;
+  this.squadIndex = 0; this.awareness = 'patrol'; this.underFireTimer = 0; this.coverCooldown = 0; this.threatPosition = new THREE.Vector3(); this.coverGoal = null; this.squadAlertCooldown = 0; this.tacticalCacheTimer = 0; this.tacticalCacheTarget = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachePosition = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachedGoal = null; this.homePosition = pos.clone(); this.patrolTarget = pos.clone(); this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.noiseResponseCooldown = 0;
   this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
@@ -42,8 +42,9 @@ class Enemy {
    limb.rotation.z = x > 0 ? -.48 : .48; this.legs.push(limb);
   }
  }
- damage(value, direction = null) {
+ damage(value, direction = null, sourcePosition = null) {
   if (this.dead) return;
+  if(sourcePosition&&this.type!=='brute'){this.threatPosition.copy(sourcePosition);this.underFireTimer=2.8;this.coverCooldown=Math.max(this.coverCooldown,.7);}
   this.hp -= value; this.attackFlash = .18; this.hitStun = Math.max(this.hitStun, .09); this.reactionTimer = .2;
   if (direction) this.knockback.addScaledVector(direction, this.type === 'brute' ? 1.15 : 2.1);
   this.shellMaterial.emissive.setHex(0x7a2418); this.shellMaterial.emissiveIntensity = 1.8;
@@ -87,7 +88,7 @@ class Enemy {
    this.knockback.multiplyScalar(Math.exp(-dt*10));
   }
   this.legs.forEach((leg,i)=>{ leg.rotation.x = Math.sin(this.animTime + i*Math.PI) * .28; leg.rotation.z += Math.sin(this.animTime*.5+i)*dt*.08; });
-  this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
+  this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.underFireTimer=Math.max(0,this.underFireTimer-dt);this.coverCooldown=Math.max(0,this.coverCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
   if(this.attackFlash===0){this.shellMaterial.emissive.setHex(0x000000);this.shellMaterial.emissiveIntensity=0;}
@@ -103,13 +104,19 @@ class Enemy {
   if(this.searchTimer===0&&(this.awareness==='search'||this.awareness==='investigate')){this.awareness='patrol';this.repathTimer=0;}
   const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
   if(this.awareness==='patrol'&&this.root.position.distanceTo(this.patrolTarget)<1.05){const angle=Math.random()*Math.PI*2,radius=2.2+Math.random()*3.2;this.patrolTarget.set(this.homePosition.x+Math.cos(angle)*radius,0,this.homePosition.z+Math.sin(angle)*radius);this.repathTimer=0;}
-  const effectiveTarget=this.awareness==='patrol'?this.patrolTarget:this.lastKnownPosition;
+  if(this.underFireTimer<=0)this.coverGoal=null;
+  if(this.coverCooldown<=0&&this.underFireTimer>0&&this.awareness!=='patrol'&&this.type!=='brute){
+   this.coverGoal=director.getCoverGoal(this,this.threatPosition,colliders,occluders);
+   this.coverCooldown=this.coverGoal?1.25:.65;
+  }
+  const effectiveTarget=this.coverGoal??(this.awareness==='patrol'?this.patrolTarget:this.lastKnownPosition);
   const effectiveDistance=Math.hypot(effectiveTarget.x-this.root.position.x,effectiveTarget.z-this.root.position.z);
   this.repathTimer-=dt;
   if(this.repathTimer<=0||(this.path.length>0&&this.pathIndex>=this.path.length)){
    this.repathTimer=.55+Math.random()*.25;
    let goalX=effectiveTarget.x,goalZ=effectiveTarget.z;
-   if(this.awareness==='chase'){
+   if(this.coverGoal){goalX=this.coverGoal.x;goalZ=this.coverGoal.z;}
+   else if(this.awareness==='chase'){
     const tactical=director.getTacticalGoal(this,target,desiredRange,occluders);
     goalX=tactical.x;goalZ=tactical.z;
    }
@@ -220,6 +227,27 @@ export class EnemyDirector {
   const goal=enemy.path.length?enemy.path[enemy.path.length-1]:enemy.lastGoal;item.marker.position.set(goal.x,.18,goal.z);
  }
  setDebugVisible(visible){this.debugGroup.visible=visible;}
+ getCoverGoal(enemy,threat,colliders,occluders){
+  let best=null,bestScore=Infinity;const candidates=[];
+  for(const box of colliders){
+   const cx=(box.minX+box.maxX)*.5,cz=(box.minZ+box.maxZ)*.5,dx=cx-threat.x,dz=cz-threat.z,away=Math.hypot(dx,dz)||1;
+   if(away>13)continue;const nx=dx/away,nz=dz/away;
+   const extent=Math.abs(nx)*(box.maxX-box.minX)*.5+Math.abs(nz)*(box.maxZ-box.minZ)*.5;
+   candidates.push({x:cx+nx*(extent+1.05),z:cz+nz*(extent+1.05)});
+  }
+  candidates.sort((a,b)=>Math.hypot(a.x-enemy.root.position.x,a.z-enemy.root.position.z)-Math.hypot(b.x-enemy.root.position.x,b.z-enemy.root.position.z));
+  for(let i=0;i<Math.min(7,candidates.length);i++){
+   const candidate=candidates[i],cell=this.navigation.nearestWalkable(candidate.x,candidate.z);if(cell<0)continue;
+   const [cx,cz]=this.navigation.coords(cell),x=this.navigation.cellToWorld(cx),z=this.navigation.cellToWorld(cz);
+   this.tacticalRayOrigin.set(x,.72,z);this.tacticalRayDirection.set(threat.x-x,.13,threat.z-z);const distance=this.tacticalRayDirection.length();if(distance<.1)continue;
+   this.tacticalRayDirection.multiplyScalar(1/distance);this.tacticalRaycaster.set(this.tacticalRayOrigin,this.tacticalRayDirection);this.tacticalRaycaster.near=0;this.tacticalRaycaster.far=Math.max(0,distance-.3);
+   const blocked=this.tacticalRaycaster.intersectObjects(occluders,false,this.tacticalHits).length>0;this.tacticalHits.length=0;if(!blocked)continue;
+   const route=this.navigation.findPath(enemy.root.position.x,enemy.root.position.z,x,z);if(!route.length)continue;
+   let routeLength=0,previous=enemy.root.position;for(const point of route){routeLength+=previous.distanceTo(point);previous=point;}
+   if(routeLength<bestScore){bestScore=routeLength;best=new THREE.Vector3(x,0,z);}
+  }
+  return best;
+ }
  getTacticalGoal(enemy,target,desiredRange,occluders){
   const dx=target.x-enemy.root.position.x,dz=target.z-enemy.root.position.z;
   const distance=Math.hypot(dx,dz)||1,forwardX=dx/distance,forwardZ=dz/distance;
