@@ -139,10 +139,12 @@ class Enemy {
    this.headMesh.rotation.x = this.type === 'spitter' ? -.55 * attackPose : .25 * attackPose;
   } else {
    this.attackIndicator.visible = false;
-   this.bodyMesh.rotation.x = this.type === 'runner' ? reaction*.48 : 0;
-   this.bodyMesh.rotation.z = this.type === 'brute' ? reaction*.22 : 0;
-   this.headMesh.rotation.x = this.type === 'spitter' ? 0 : this.type === 'runner' ? 0 : -reaction*.42;
-   this.headMesh.rotation.z = this.type === 'spitter' ? reaction*.38 : 0;
+   const headHit=this.hitReactionZone==='head'?reaction:0,limbHit=this.hitReactionZone==='limb'?reaction:0;
+   this.bodyMesh.rotation.x = this.type === 'runner' ? reaction*.48 : headHit?0:reaction*.12;
+   this.bodyMesh.rotation.z = this.type === 'brute' ? reaction*.22 : limbHit?reaction*.16:0;
+   this.headMesh.rotation.x = this.type === 'spitter' ? headHit*.75 : this.type === 'runner' ? headHit*.55 : -reaction*.42-headHit*.45;
+   this.headMesh.rotation.z = this.type === 'spitter' ? reaction*.38+headHit*.4 : headHit*.35;
+   if(limbHit)for(let i=0;i<this.legs.length;i++)this.legs[i].rotation.x+=Math.sin(i*Math.PI)*reaction*.35;
   }
   this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.reloadCheckTimer-=dt;this.reloadPressureTimer=Math.max(0,this.reloadPressureTimer-dt);this.underFireTimer=Math.max(0,this.underFireTimer-dt);this.coverCooldown=Math.max(0,this.coverCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
