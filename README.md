@@ -21,10 +21,10 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug ·
 - Role-based tactical AI: Runners flank, Stalkers reposition for ambush angles, Brutes push directly, and Spitters select firing lanes with clear line of sight and a complete A* route
 - Enemy patrol routes, squad spacing, wall-attenuated squad alerts, sound investigation and last-known-player search
 - Coordinated flank lanes with role-specific spacing; Spitter firing-lane searches are cached to limit repeated A* work
-- Damaged non-Brute aliens can seek nearby reachable positions behind solid props, using line-of-sight checks to confirm cover
+- Damaged non-Brute aliens can seek reachable cover, score positions by route length and threat distance, then hold the selected position while the threat remains active
 - Sound propagation attenuated by solid walls; F3 toggles AI path and goal debug
 - Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
 - Acid impacts leave short-lived damaging floor pools
 - HUD, deployment/pause/restart screens and synthesized Web Audio feedback
 
-This is an early playable foundation. The next milestones are cover-aware combat, advanced combat encounters, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.
+This is an early playable foundation. The next milestones are advanced combat encounters, real licensed GLB assets, skeletal animation, richer combat/AI, post-processing, persistence, campaign and performance profiling.

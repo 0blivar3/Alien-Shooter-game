@@ -105,7 +105,7 @@ class Enemy {
   const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
   if(this.awareness==='patrol'&&this.root.position.distanceTo(this.patrolTarget)<1.05){const angle=Math.random()*Math.PI*2,radius=2.2+Math.random()*3.2;this.patrolTarget.set(this.homePosition.x+Math.cos(angle)*radius,0,this.homePosition.z+Math.sin(angle)*radius);this.repathTimer=0;}
   if(this.underFireTimer<=0)this.coverGoal=null;
-  if(this.coverCooldown<=0&&this.underFireTimer>0&&this.awareness!=='patrol'&&this.type!=='brute){
+  if(this.coverCooldown<=0&&this.underFireTimer>0&&this.awareness!=='patrol'&&this.type!=='brute'){
    this.coverGoal=director.getCoverGoal(this,this.threatPosition,colliders,occluders);
    this.coverCooldown=this.coverGoal?1.25:.65;
   }
@@ -146,6 +146,7 @@ class Enemy {
   if(!waypoint){
    if(this.awareness==='investigate'&&effectiveDistance<1.15){this.awareness='search';this.searchTimer=Math.min(this.searchTimer,2.4);this.repathTimer=1;return;}
    if(this.awareness==='search'&&effectiveDistance<1.35){this.root.rotation.y+=dt*.8;return;}
+   if(this.coverGoal&&effectiveDistance<.7){this.root.rotation.y=Math.atan2(this.threatPosition.x-this.root.position.x,this.threatPosition.z-this.root.position.z);return;}
    if(this.awareness==='patrol'){this.repathTimer=.55;return;}
    const goalDelta=new THREE.Vector3(effectiveTarget.x-this.root.position.x,0,effectiveTarget.z-this.root.position.z),side=new THREE.Vector3(-goalDelta.z,0,goalDelta.x);
    const candidates=[goalDelta,goalDelta.clone().addScaledVector(side,.85).normalize(),goalDelta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];
@@ -244,7 +245,10 @@ export class EnemyDirector {
    const blocked=this.tacticalRaycaster.intersectObjects(occluders,false,this.tacticalHits).length>0;this.tacticalHits.length=0;if(!blocked)continue;
    const route=this.navigation.findPath(enemy.root.position.x,enemy.root.position.z,x,z);if(!route.length)continue;
    let routeLength=0,previous=enemy.root.position;for(const point of route){routeLength+=previous.distanceTo(point);previous=point;}
-   if(routeLength<bestScore){bestScore=routeLength;best=new THREE.Vector3(x,0,z);}
+   const threatDistance=Math.hypot(x-threat.x,z-threat.z);
+   const rangePenalty=Math.abs(threatDistance-5.5)*1.4;
+   const score=routeLength+rangePenalty;
+   if(score<bestScore){bestScore=score;best=new THREE.Vector3(x,0,z);}
   }
   return best;
  }
