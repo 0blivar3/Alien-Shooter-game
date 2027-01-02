@@ -219,14 +219,14 @@ export class EnemyDirector {
    const phase=(enemy.squadIndex%3-1)*.55;
    return new THREE.Vector3(target.x+sideX*side*(3.0+phase)-forwardX*.8,0,target.z+sideZ*side*(3.0+phase)-forwardZ*.8);
   }
-  // Spitters prefer a reachable firing lane at their effective range, not a wall-hidden point.
+  // Spitters score only firing positions with both line of sight and a complete A* route.
   let best=null,bestScore=Infinity;
   const base=Math.atan2(enemy.root.position.z-target.z,enemy.root.position.x-target.x);
   for(let i=0;i<10;i++){
    const angle=base+(i-4.5)*Math.PI/5;
    const radius=desiredRange+(i%2)*.65;
    const x=target.x+Math.cos(angle)*radius,z=target.z+Math.sin(angle)*radius;
-   const cell= this.navigation.nearestWalkable(x,z);
+   const cell=this.navigation.nearestWalkable(x,z);
    if(cell<0)continue;
    const [cx,cz]=this.navigation.coords(cell);
    const px=this.navigation.cellToWorld(cx),pz=this.navigation.cellToWorld(cz);
@@ -237,10 +237,14 @@ export class EnemyDirector {
    this.tacticalRayDirection.multiplyScalar(1/rayDistance);
    this.tacticalRaycaster.set(this.tacticalRayOrigin,this.tacticalRayDirection);
    this.tacticalRaycaster.near=0;this.tacticalRaycaster.far=Math.max(0,rayDistance-.3);
-   if(this.tacticalRaycaster.intersectObjects(occluders,false,this.tacticalHits).length){this.tacticalHits.length=0;continue;}
+   const blocked=this.tacticalRaycaster.intersectObjects(occluders,false,this.tacticalHits).length>0;
    this.tacticalHits.length=0;
-   const travel=Math.hypot(px-enemy.root.position.x,pz-enemy.root.position.z);
-   const score=travel+Math.abs(radius-desiredRange)*1.8;
+   if(blocked)continue;
+   const route=this.navigation.findPath(enemy.root.position.x,enemy.root.position.z,px,pz);
+   if(!route.length)continue;
+   let routeLength=0,previous=enemy.root.position;
+   for(const point of route){routeLength+=previous.distanceTo(point);previous=point;}
+   const score=routeLength+Math.abs(radius-desiredRange)*1.8;
    if(score<bestScore){bestScore=score;best=new THREE.Vector3(px,0,pz);}
   }
   if(best)return best;

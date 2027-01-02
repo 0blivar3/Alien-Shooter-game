@@ -18,7 +18,7 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug ·
 - Assault rifle, reload, raycast hit detection and tracer visuals
 - Four alien archetypes with melee and acid projectile attacks
 - Enemy A* navigation around facility walls and solid props, with staggered route refresh
-- Role-based tactical AI: Runners flank, Stalkers reposition for ambush angles, Brutes push directly, and Spitters seek walkable firing lanes
+- Role-based tactical AI: Runners flank, Stalkers reposition for ambush angles, Brutes push directly, and Spitters select firing lanes with clear line of sight and a complete A* route
 - Enemy patrol routes, squad spacing, sound investigation and last-known-player search
 - Sound propagation attenuated by solid walls; F3 toggles AI path and goal debug
 - Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
