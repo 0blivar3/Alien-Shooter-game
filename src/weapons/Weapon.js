@@ -31,6 +31,7 @@ export class Weapon{
   const metal=new THREE.MeshStandardMaterial({color:0x303b3d,metalness:.82,roughness:.3});
   const dark=new THREE.MeshStandardMaterial({color:0x111719,metalness:.35,roughness:.55});
   const gripMat=new THREE.MeshStandardMaterial({color:0x20282a,roughness:.85});
+  this.modelMaterials=[metal,dark,gripMat];
   const build=(id,length,width)=>{
    const group=new THREE.Group();group.position.set(.43,1.22,-.48);this.weaponModel.add(group);
    const part=(geometry,material,x,y,z,rx=0,ry=0,rz=0)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);mesh.castShadow=true;group.add(mesh);return mesh;};
@@ -102,7 +103,7 @@ export class Weapon{
     if(hitEnemy){
      const zone=enemyHit.object.userData.hitZone;
      const zoneMultiplier=zone==='head'?2:zone==='body'?1:.65;
-     const ammoMultiplier=armorPiercing?(hitEnemy.type==='brute'?1.65:1.08):1;
+     const ammoMultiplier=armorPiercing?(hitEnemy.type==='brute'?1.65:.82):1;
      hitEnemy.damage(config.damage*zoneMultiplier*ammoMultiplier,direction.clone().negate(),this.game.player.position);
      hitSomething=true;if(hitEnemy.dead)this.game.enemies.refresh();
     }
@@ -143,5 +144,6 @@ export class Weapon{
   for(const model of Object.values(this.models)){this.weaponModel.remove(model);model.traverse(object=>{if(object.geometry)object.geometry.dispose();});}
   this.game.player.root.remove(this.weaponModel);
   this.weaponModel.traverse(object=>{if(object.geometry)object.geometry.dispose();});
+  for(const material of this.modelMaterials)material.dispose();
  }
 }
