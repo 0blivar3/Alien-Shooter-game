@@ -104,7 +104,8 @@ export class Weapon{
      const zone=enemyHit.object.userData.hitZone;
      const zoneMultiplier=zone==='head'?2:zone==='body'?1:.65;
      const ammoMultiplier=armorPiercing?(hitEnemy.type==='brute'?1.65:.82):1;
-     hitEnemy.damage(config.damage*zoneMultiplier*ammoMultiplier,direction.clone().negate(),this.game.player.position);
+     hitEnemy.damage(config.damage*zoneMultiplier*ammoMultiplier,direction.clone().negate(),this.game.player.position,enemyHit.object);
+     if(enemyHit.object.userData.severed){const detachedIndex=this.game.enemies.meshes.indexOf(enemyHit.object);if(detachedIndex>=0)this.game.enemies.meshes.splice(detachedIndex,1);}
      hitSomething=true;if(hitEnemy.dead)this.game.enemies.refresh();
     }
    }
