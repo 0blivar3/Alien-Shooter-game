@@ -31,6 +31,7 @@ WASD move · Mouse aim · LMB fire · 1/2/3 switch weapons · Q cycle weapons ·
 - Enemies with line of sight react to player reloads: Runners and Stalkers accelerate their push, while heavier roles receive smaller pressure bonuses
 - Sound propagation attenuated by solid walls; F3 toggles AI path and goal debug
 - Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
+- Telegraph rings warn of incoming melee and Spitter attacks; each alien type uses a distinct wind-up pose and timing, and taking a hit interrupts its pending attack
 - Acid impacts leave short-lived damaging floor pools
 - HUD, deployment/pause/restart screens and synthesized Web Audio feedback
 
