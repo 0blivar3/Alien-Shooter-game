@@ -22,6 +22,7 @@ WASD move · Mouse aim · LMB fire · R reload · Shift sprint · F3 AI debug ·
 - Enemy patrol routes, squad spacing, wall-attenuated squad alerts, sound investigation and last-known-player search
 - Coordinated flank lanes with role-specific spacing; Spitter firing-lane searches are cached to limit repeated A* work
 - Damaged non-Brute aliens can seek reachable cover, score positions by route length and threat distance, then hold the selected position while the threat remains active
+- Enemies with line of sight react to player reloads: Runners and Stalkers accelerate their push, while heavier roles receive smaller pressure bonuses
 - Sound propagation attenuated by solid walls; F3 toggles AI path and goal debug
 - Enemy line-of-sight checks, hit zones, knockback, hit reactions and fading corpses
 - Acid impacts leave short-lived damaging floor pools

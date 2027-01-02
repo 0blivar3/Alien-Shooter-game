@@ -15,7 +15,7 @@ class Enemy {
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackFlash = 0; this.reactionTimer = 0;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
   this.path = []; this.pathIndex = 0; this.repathTimer = Math.random() * .35; this.lastGoal = new THREE.Vector3(Infinity,0,Infinity);
-  this.squadIndex = 0; this.awareness = 'patrol'; this.underFireTimer = 0; this.coverCooldown = 0; this.threatPosition = new THREE.Vector3(); this.coverGoal = null; this.squadAlertCooldown = 0; this.tacticalCacheTimer = 0; this.tacticalCacheTarget = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachePosition = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachedGoal = null; this.homePosition = pos.clone(); this.patrolTarget = pos.clone(); this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.noiseResponseCooldown = 0;
+  this.squadIndex = 0; this.awareness = 'patrol'; this.reloadCheckTimer = Math.random()*.2; this.reloadPressureTimer = 0; this.underFireTimer = 0; this.coverCooldown = 0; this.threatPosition = new THREE.Vector3(); this.coverGoal = null; this.squadAlertCooldown = 0; this.tacticalCacheTimer = 0; this.tacticalCacheTarget = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachePosition = new THREE.Vector3(Infinity,0,Infinity); this.tacticalCachedGoal = null; this.homePosition = pos.clone(); this.patrolTarget = pos.clone(); this.lastKnownPosition = pos.clone(); this.searchTimer = 0; this.visionTimer = Math.random() * .2; this.noiseResponseCooldown = 0;
   this.losRaycaster = new THREE.Raycaster(); this.losOrigin = new THREE.Vector3(); this.losTarget = new THREE.Vector3(); this.losDirection = new THREE.Vector3(); this.losHits = [];
   this.root = new THREE.Group(); this.root.position.copy(pos); this.root.scale.setScalar(this.stats.scale); scene.add(this.root);
   this.corpseMaterials = [];
@@ -88,7 +88,7 @@ class Enemy {
    this.knockback.multiplyScalar(Math.exp(-dt*10));
   }
   this.legs.forEach((leg,i)=>{ leg.rotation.x = Math.sin(this.animTime + i*Math.PI) * .28; leg.rotation.z += Math.sin(this.animTime*.5+i)*dt*.08; });
-  this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.underFireTimer=Math.max(0,this.underFireTimer-dt);this.coverCooldown=Math.max(0,this.coverCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
+  this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.reloadCheckTimer-=dt;this.reloadPressureTimer=Math.max(0,this.reloadPressureTimer-dt);this.underFireTimer=Math.max(0,this.underFireTimer-dt);this.coverCooldown=Math.max(0,this.coverCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
   if(this.attackFlash===0){this.shellMaterial.emissive.setHex(0x000000);this.shellMaterial.emissiveIntensity=0;}
@@ -102,6 +102,17 @@ class Enemy {
   }
   this.searchTimer=Math.max(0,this.searchTimer-dt);
   if(this.searchTimer===0&&(this.awareness==='search'||this.awareness==='investigate')){this.awareness='patrol';this.repathTimer=0;}
+  if(this.reloadCheckTimer<=0){
+   this.reloadCheckTimer=.22+Math.random()*.08;
+   const weapon=director.game.weapon;
+   if(weapon?.reloadRemaining>0&&distance<14&&this.hasLineOfSight(target,occluders)&&this.awareness!=='patrol'){
+    this.reloadPressureTimer=Math.max(this.reloadPressureTimer,1.15);
+    this.lastKnownPosition.set(target.x,0,target.z);
+    this.repathTimer=Math.min(this.repathTimer,.08);
+   }
+  }
+  const reloadPressure=this.reloadPressureTimer>0;
+  const moveSpeed=this.speed*(reloadPressure?(this.type==='runner'?1.3:this.type==='stalker'?1.2:this.type==='brute'?1.08:1.04):1);
   const desiredRange=this.type==='spitter'?5.7:this.stats.range*.78;
   if(this.awareness==='patrol'&&this.root.position.distanceTo(this.patrolTarget)<1.05){const angle=Math.random()*Math.PI*2,radius=2.2+Math.random()*3.2;this.patrolTarget.set(this.homePosition.x+Math.cos(angle)*radius,0,this.homePosition.z+Math.sin(angle)*radius);this.repathTimer=0;}
   if(this.underFireTimer<=0)this.coverGoal=null;
@@ -113,7 +124,7 @@ class Enemy {
   const effectiveDistance=Math.hypot(effectiveTarget.x-this.root.position.x,effectiveTarget.z-this.root.position.z);
   this.repathTimer-=dt;
   if(this.repathTimer<=0||(this.path.length>0&&this.pathIndex>=this.path.length)){
-   this.repathTimer=.55+Math.random()*.25;
+   this.repathTimer=reloadPressure?.28+Math.random()*.12:.55+Math.random()*.25;
    let goalX=effectiveTarget.x,goalZ=effectiveTarget.z;
    if(this.coverGoal){goalX=this.coverGoal.x;goalZ=this.coverGoal.z;}
    else if(this.awareness==='chase'){
@@ -151,7 +162,7 @@ class Enemy {
    const goalDelta=new THREE.Vector3(effectiveTarget.x-this.root.position.x,0,effectiveTarget.z-this.root.position.z),side=new THREE.Vector3(-goalDelta.z,0,goalDelta.x);
    const candidates=[goalDelta,goalDelta.clone().addScaledVector(side,.85).normalize(),goalDelta.clone().addScaledVector(side,-.85).normalize(),side,side.clone().negate()];
    let chosen=null,best=-Infinity;
-   for(const d of candidates){const nx=this.root.position.x+d.x*this.speed*dt,nz=this.root.position.z+d.z*this.speed*dt;if(this.collides(nx,nz,colliders))continue;const dist=Math.hypot(effectiveTarget.x-nx,effectiveTarget.z-nz),score=d.dot(goalDelta)*2-dist*.025;if(score>best){best=score;chosen=d;}}
+   for(const d of candidates){const nx=this.root.position.x+d.x*moveSpeed*dt,nz=this.root.position.z+d.z*moveSpeed*dt;if(this.collides(nx,nz,colliders))continue;const dist=Math.hypot(effectiveTarget.x-nx,effectiveTarget.z-nz),score=d.dot(goalDelta)*2-dist*.025;if(score>best){best=score;chosen=d;}}
    if(chosen){this.root.position.x+=chosen.x*this.speed*dt;this.root.position.z+=chosen.z*this.speed*dt;this.root.rotation.y=Math.atan2(chosen.x,chosen.z);}
    return;
   }
@@ -160,7 +171,7 @@ class Enemy {
   move.normalize();
   move.add(director.getSeparation(this));
   if(move.lengthSq()>.0001)move.normalize();
-  const nx=this.root.position.x+move.x*this.speed*dt,nz=this.root.position.z+move.z*this.speed*dt;
+  const nx=this.root.position.x+move.x*moveSpeed*dt,nz=this.root.position.z+move.z*moveSpeed*dt;
   if(!this.collides(nx,nz,colliders)){
    this.root.position.x=nx;this.root.position.z=nz;this.root.rotation.y=Math.atan2(move.x,move.z);
   }else{this.repathTimer=0;}
