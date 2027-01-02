@@ -424,8 +424,28 @@ export class EnemyDirector {
  }
  find(mesh){return mesh?.userData?.enemy??null;}
  igniteEnemy(enemy,duration=3.2){if(!enemy||enemy.dead)return;enemy.burnTimer=Math.max(enemy.burnTimer,duration);enemy.burnTick=Math.min(enemy.burnTick,.15);}
+ electrocute(position,radius,duration=1.5){
+  const radiusSq=radius*radius;
+  for(const enemy of this.enemies){
+   if(enemy.dead)continue;
+   const dx=enemy.root.position.x-position.x,dz=enemy.root.position.z-position.z;
+   if(dx*dx+dz*dz<=radiusSq){
+    enemy.hitStun=Math.max(enemy.hitStun,duration);
+    enemy.knockdownTimer=Math.max(enemy.knockdownTimer,Math.min(.55,duration*.42));
+    enemy.attackWindup=0;enemy.attackIndicator.visible=false;enemy.root.scale.setScalar(enemy.stats.scale);
+    enemy.knockback.set(dx,0,dz).normalize().multiplyScalar(.65);
+   }
+  }
+  const geometry=new THREE.RingGeometry(.7,1,32),material=new THREE.MeshBasicMaterial({color:0x69e8e4,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false});
+  const pulse=new THREE.Mesh(geometry,material);pulse.rotation.x=-Math.PI/2;pulse.position.set(position.x,.07,position.z);this.game.scene.add(pulse);
+  this.shockwaves.push({mesh:pulse,life:.38,maxLife:.38,radius});
+  if(this.shockwaves.length>8){const old=this.shockwaves.shift();this.game.scene.remove(old.mesh);old.mesh.geometry.dispose();old.mesh.material.dispose();}
+ }
  detonate(position,radius,damage,player){
   const radiusSq=radius*radius;
+  const chainTargets=this.game.world.occluders.filter(prop=>prop.userData.explosive&&!prop.userData.detonated&&prop.position.distanceTo(position)<=radius*1.35);
+  for(const prop of chainTargets){prop.userData.detonated=true;prop.visible=false;this.game.world.removeSolid(prop);}
+  for(const prop of chainTargets)this.detonate(prop.position.clone(),radius,damage*.82,player);
   for(const enemy of this.enemies){if(enemy.dead)continue;const dx=enemy.root.position.x-position.x,dz=enemy.root.position.z-position.z,distSq=dx*dx+dz*dz;if(distSq<=radiusSq){const falloff=1-.45*Math.sqrt(distSq)/radius;enemy.damage(damage*falloff,new THREE.Vector3(dx,0,dz).normalize(),position);this.igniteEnemy(enemy,3.2);if(enemy.dead)this.spawnDeathBurst(enemy);}}
   const dx=player.position.x-position.x,dz=player.position.z-position.z,dist=Math.hypot(dx,dz);if(dist<radius)player.takeDamage(damage*.58*(1-.35*dist/radius));
   this.spawnShockwave(position,radius,0,player);
