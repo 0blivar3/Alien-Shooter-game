@@ -97,7 +97,11 @@ export class Weapon{
    const worldHit=this.ray.intersectObjects(this.game.world.occluders,false)[0];
    const enemyHit=this.ray.intersectObjects(this.game.enemies.meshes,false)[0];
    let end=origin.clone().addScaledVector(direction,config.range),hitType='miss',hitEnemy=null;
-   if(worldHit&&(!enemyHit||worldHit.distance<enemyHit.distance)){end.copy(worldHit.point);hitType='world';}
+   if(worldHit&&(!enemyHit||worldHit.distance<enemyHit.distance)){
+    end.copy(worldHit.point);hitType='world';
+    const prop=worldHit.object;
+    if(prop.userData.explosive&&!prop.userData.detonated){prop.userData.detonated=true;prop.visible=false;this.game.enemies.detonate(worldHit.point,5.2,64,this.game.player);}
+   }
    else if(enemyHit){
     end.copy(enemyHit.point);hitType='enemy';hitEnemy=enemyHit.object.userData.enemy;
     if(hitEnemy){

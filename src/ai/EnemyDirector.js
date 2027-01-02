@@ -10,7 +10,7 @@ const ARCHETYPES = {
 
 class Enemy {
  constructor(scene, pos, type = 'stalker') {
-  this.scene = scene; this.type = type; this.stats = ARCHETYPES[type]; this.acidEnragedTimer = 0; this.acidLeakTimer = 0; this.acidLeakTick = .2; this.knockdownTimer = 0;
+  this.scene = scene; this.type = type; this.stats = ARCHETYPES[type]; this.acidEnragedTimer = 0; this.acidLeakTimer = 0; this.acidLeakTick = .2; this.knockdownTimer = 0; this.burnTimer=0;this.burnTick=.45;
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackWindupMax = 0; this.attackFlash = 0; this.reactionTimer = 0; this.reactionDuration = .2;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
@@ -174,13 +174,14 @@ class Enemy {
    if(limbHit)for(let i=0;i<this.legs.length;i++)this.legs[i].rotation.x+=Math.sin(i*Math.PI)*reaction*.35;
   }
   this.acidEnragedTimer=Math.max(0,this.acidEnragedTimer-dt);
+  if(this.burnTimer>0){this.burnTimer=Math.max(0,this.burnTimer-dt);this.burnTick-=dt;if(this.burnTick<=0){this.burnTick=.55;this.hp-=3;if(this.hp<=0&&!this.dead){this.dead=true;this.dying=true;this.deathTimer=.85;director.spawnDeathBurst(this);director.refresh();}}}
   if(this.acidLeakTimer>0){this.acidLeakTimer=Math.max(0,this.acidLeakTimer-dt);this.acidLeakTick-=dt;if(this.acidLeakTick<=0){this.acidLeakTick=.72;director.spawnAcidLeak(this);}}
   this.knockdownTimer=Math.max(0,this.knockdownTimer-dt);
   this.root.rotation.z=this.knockdownTimer>0?Math.sin((this.knockdownTimer/.28)*Math.PI)*.34:0;
   this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.reloadCheckTimer-=dt;this.reloadPressureTimer=Math.max(0,this.reloadPressureTimer-dt);this.underFireTimer=Math.max(0,this.underFireTimer-dt);this.coverCooldown=Math.max(0,this.coverCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
-  if(this.attackFlash===0){this.shellMaterial.emissive.setHex(this.type==='spitter'&&this.acidEnragedTimer>0?0x557d12:0x000000);this.shellMaterial.emissiveIntensity=this.type==='spitter'&&this.acidEnragedTimer > 0 ? .8 : 0;}
+  if(this.attackFlash===0){this.shellMaterial.emissive.setHex(this.burnTimer>0?0xff5a16:this.type==='spitter'&&this.acidEnragedTimer>0?0x557d12:0x000000);this.shellMaterial.emissiveIntensity=this.burnTimer>0?1.5:this.type==='spitter'&&this.acidEnragedTimer>0?.8:0;}
   const delta=new THREE.Vector3(target.x-this.root.position.x,0,target.z-this.root.position.z), distance=delta.length();
   this.visionTimer-=dt;
   if(this.visionTimer<=0){
@@ -294,7 +295,7 @@ class Enemy {
 
 export class EnemyDirector {
  constructor(game){
-  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];this.bioEffects=[];this.bioDecals=[];this.shockwaves=[];this.noiseCooldown=0;this.noiseRaycaster=new THREE.Raycaster();this.noiseOrigin=new THREE.Vector3();this.noiseDirection=new THREE.Vector3();this.noiseHits=[];this.tacticalRaycaster=new THREE.Raycaster();this.tacticalRayOrigin=new THREE.Vector3();this.tacticalRayDirection=new THREE.Vector3();this.tacticalHits=[];this.navigation=new NavigationGrid(game.world.colliders);this.debugGroup=new THREE.Group();this.debugGroup.visible=false;game.scene.add(this.debugGroup);this.debugItems=[];
+  this.game=game;this.total=12;this.enemies=[];this.meshes=[];this.projectiles=[];this.acidPools=[];this.bioEffects=[];this.bioDecals=[];this.shockwaves=[];this.explosionLights=[];this.noiseCooldown=0;this.noiseRaycaster=new THREE.Raycaster();this.noiseOrigin=new THREE.Vector3();this.noiseDirection=new THREE.Vector3();this.noiseHits=[];this.tacticalRaycaster=new THREE.Raycaster();this.tacticalRayOrigin=new THREE.Vector3();this.tacticalRayDirection=new THREE.Vector3();this.tacticalHits=[];this.navigation=new NavigationGrid(game.world.colliders);this.debugGroup=new THREE.Group();this.debugGroup.visible=false;game.scene.add(this.debugGroup);this.debugItems=[];
   const composition=['stalker','runner','stalker','brute','runner','spitter','stalker','runner','stalker','spitter','brute','stalker'];
   composition.forEach((type,i)=>{const a=i/12*Math.PI*2,r=12+(i%3)*2;const enemy=new Enemy(game.scene,new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-1),type);enemy.squadIndex=i;this.enemies.push(enemy);});
   for(const enemy of this.enemies){const material=new THREE.LineBasicMaterial({color:enemy.type==='spitter'?0xb9ff48:enemy.type==='brute'?0xff9b56:0x69dce0,transparent:true,opacity:.8});const line=new THREE.Line(new THREE.BufferGeometry(),material);this.debugGroup.add(line);const marker=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshBasicMaterial({color:material.color}));this.debugGroup.add(marker);this.debugItems.push({enemy,line,marker});}
@@ -422,6 +423,16 @@ export class EnemyDirector {
   return force.multiplyScalar(1.25);
  }
  find(mesh){return mesh?.userData?.enemy??null;}
+ igniteEnemy(enemy,duration=3.2){if(!enemy||enemy.dead)return;enemy.burnTimer=Math.max(enemy.burnTimer,duration);enemy.burnTick=Math.min(enemy.burnTick,.15);}
+ detonate(position,radius,damage,player){
+  const radiusSq=radius*radius;
+  for(const enemy of this.enemies){if(enemy.dead)continue;const dx=enemy.root.position.x-position.x,dz=enemy.root.position.z-position.z,distSq=dx*dx+dz*dz;if(distSq<=radiusSq){const falloff=1-.45*Math.sqrt(distSq)/radius;enemy.damage(damage*falloff,new THREE.Vector3(dx,0,dz).normalize(),position);this.igniteEnemy(enemy,3.2);if(enemy.dead)this.spawnDeathBurst(enemy);}}
+  const dx=player.position.x-position.x,dz=player.position.z-position.z,dist=Math.hypot(dx,dz);if(dist<radius)player.takeDamage(damage*.58*(1-.35*dist/radius));
+  this.spawnShockwave(position,radius,0,player);
+  const flash=new THREE.PointLight(0xff7138,18,radius*3,2);flash.position.set(position.x,1,position.z);this.game.scene.add(flash);this.explosionLights.push({light:flash,life:.22});
+  if(this.explosionLights.length>6){const old=this.explosionLights.shift();this.game.scene.remove(old.light);}
+ }
+ updateExplosionLights(dt){for(let i=this.explosionLights.length-1;i>=0;i--){const effect=this.explosionLights[i];effect.life-=dt;effect.light.intensity=18*Math.max(0,effect.life/.22);if(effect.life<=0){this.game.scene.remove(effect.light);this.explosionLights.splice(i,1);}}}
  spawnShockwave(position,radius,damage,player){
   const dx=player.position.x-position.x,dz=player.position.z-position.z;
   if(dx*dx+dz*dz<radius*radius)player.takeDamage(damage);
@@ -530,9 +541,9 @@ export class EnemyDirector {
  update(dt,pos,colliders=[],player,occluders=[]){
   this.noiseCooldown=Math.max(0,this.noiseCooldown-dt);
   for(const e of this.enemies)e.update(dt,pos,colliders,player,this,occluders);
-  this.updateBioEffects(dt);this.updateShockwaves(dt);
+  this.updateBioEffects(dt);this.updateShockwaves(dt);this.updateExplosionLights(dt);
   this.updateProjectiles(dt,player,colliders);
   this.count=this.enemies.filter(e=>!e.dead).length;
  }
- dispose(){for(const effect of this.shockwaves){this.game.scene.remove(effect.mesh);effect.mesh.geometry.dispose();effect.mesh.material.dispose();}this.shockwaves.length=0;for(const effect of this.bioEffects){this.game.scene.remove(effect.points);effect.points.geometry.dispose();effect.points.material.dispose();}this.bioEffects.length=0;for(const decal of this.bioDecals){this.game.scene.remove(decal.mesh);decal.mesh.geometry.dispose();decal.mesh.material.dispose();}this.bioDecals.length=0;this.game.scene.remove(this.debugGroup);this.debugGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});this.debugItems.length=0;for(const e of this.enemies)e.dispose();for(const p of this.projectiles){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();}this.projectiles.length=0;for(const pool of this.acidPools){this.game.scene.remove(pool.mesh);pool.mesh.geometry.dispose();pool.mesh.material.dispose();}this.acidPools.length=0;this.enemies.length=0;this.meshes.length=0;}
+ dispose(){for(const effect of this.explosionLights){this.game.scene.remove(effect.light);effect.light.dispose();}this.explosionLights.length=0;for(const effect of this.shockwaves){this.game.scene.remove(effect.mesh);effect.mesh.geometry.dispose();effect.mesh.material.dispose();}this.shockwaves.length=0;for(const effect of this.bioEffects){this.game.scene.remove(effect.points);effect.points.geometry.dispose();effect.points.material.dispose();}this.bioEffects.length=0;for(const decal of this.bioDecals){this.game.scene.remove(decal.mesh);decal.mesh.geometry.dispose();decal.mesh.material.dispose();}this.bioDecals.length=0;this.game.scene.remove(this.debugGroup);this.debugGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});this.debugItems.length=0;for(const e of this.enemies)e.dispose();for(const p of this.projectiles){this.game.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();}this.projectiles.length=0;for(const pool of this.acidPools){this.game.scene.remove(pool.mesh);pool.mesh.geometry.dispose();pool.mesh.material.dispose();}this.acidPools.length=0;this.enemies.length=0;this.meshes.length=0;}
 }
