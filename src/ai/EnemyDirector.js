@@ -10,7 +10,7 @@ const ARCHETYPES = {
 
 class Enemy {
  constructor(scene, pos, type = 'stalker') {
-  this.scene = scene; this.type = type; this.stats = ARCHETYPES[type]; this.acidEnragedTimer = 0;
+  this.scene = scene; this.type = type; this.stats = ARCHETYPES[type]; this.acidEnragedTimer = 0; this.acidLeakTimer = 0; this.acidLeakTick = .2; this.knockdownTimer = 0;
   Object.assign(this, { hp: this.stats.hp, speed: this.stats.speed, radius: this.stats.radius, attackDamage: this.stats.damage });
   this.attackCooldown = .4 + Math.random() * .8; this.attackWindup = 0; this.attackWindupMax = 0; this.attackFlash = 0; this.reactionTimer = 0; this.reactionDuration = .2;
   this.animTime = Math.random() * Math.PI * 2; this.dead = false; this.dying = false; this.deathTimer = 0; this.hitStun = 0; this.knockback = new THREE.Vector3(); this.corpseTimer = 0; this.corpseRemoved = false;
@@ -22,7 +22,7 @@ class Enemy {
   const shell = new THREE.MeshStandardMaterial({ color: this.stats.color, roughness: .38, metalness: .1 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x101815, roughness: .24 });
   const eye = new THREE.MeshStandardMaterial({ color: type === 'spitter' ? 0xb9ff48 : 0xff5942, emissive: type === 'spitter' ? 0x5b9c16 : 0x9c2015, emissiveIntensity: 2.2 });
-  this.shellMaterial = shell; this.legs = []; this.legBaseRotations = [];
+  this.shellMaterial = shell; this.legs = []; this.legBaseRotations = []; this.armorPlates = [];
   const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x,y,z); o.castShadow = true; o.userData.enemy = this; this.root.add(o); if (!this.corpseMaterials.includes(m)) this.corpseMaterials.push(m); return o; };
   const bulky = type === 'brute';
   const body = add(new THREE.SphereGeometry(bulky ? .78 : type === 'runner' ? .38 : .48, 18, 14), shell, 0, bulky ? .66 : .56, 0);
@@ -41,6 +41,14 @@ class Enemy {
    const limb = add(new THREE.CapsuleGeometry(bulky?.17:.105, bulky?.65:.5, 3, 6), shell, x, .28, z);
    limb.rotation.z = x > 0 ? -.48 : .48; limb.userData.hitZone = 'limb'; limb.userData.partHealth = 16; this.legs.push(limb); this.legBaseRotations.push(limb.rotation.z);
   }
+  if(type==='brute'){
+   const armorMaterial=new THREE.MeshStandardMaterial({color:0x68766b,metalness:.72,roughness:.34,emissive:0x101a12});
+   for(const side of [-1,1]){
+    const plate=add(new THREE.BoxGeometry(.48,.3,.2),armorMaterial,side*.53,.98,-.08);
+    plate.rotation.z=side*.16;plate.userData.hitZone='armor';plate.userData.armorHealth=38;this.armorPlates.push(plate);
+   }
+  }
+  this.initialLegCount=this.legs.length;
   const warningColor = type === 'spitter' ? 0x9dff45 : type === 'brute' ? 0xff653d : 0xffb34d;
   this.attackIndicator = new THREE.Mesh(new THREE.RingGeometry(.78, 1, 40), new THREE.MeshBasicMaterial({ color: warningColor, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   this.attackIndicator.rotation.x = -Math.PI / 2; this.attackIndicator.visible = false; scene.add(this.attackIndicator);
@@ -48,14 +56,21 @@ class Enemy {
  damage(value, direction = null, sourcePosition = null, hitObject = null) {
   if (this.dead) return;
   if(sourcePosition&&this.type!=='brute'){this.threatPosition.copy(sourcePosition);this.underFireTimer=2.8;this.coverCooldown=Math.max(this.coverCooldown,.7);}
-  if(this.type==='spitter')this.acidEnragedTimer=Math.max(this.acidEnragedTimer,3.5);
+  if(this.type==='spitter'){this.acidEnragedTimer=Math.max(this.acidEnragedTimer,3.5);this.acidLeakTimer=Math.max(this.acidLeakTimer,3.8);}
+  let appliedDamage=value;
+  if(hitObject?.userData?.hitZone==='armor'&&!hitObject.userData.severed){
+   hitObject.userData.armorHealth-=value;
+   appliedDamage=value*.3;
+   if(hitObject.userData.armorHealth<=0){this.severLimb(hitObject,direction);appliedDamage=value*.72;}
+  }
   if(hitObject?.userData?.hitZone==='limb'&&!hitObject.userData.severed){
    hitObject.userData.partHealth-=value;
    if(hitObject.userData.partHealth<=0)this.severLimb(hitObject,direction);
   }
   const zone=hitObject?.userData?.hitZone;
   this.hitReactionZone=zone||'body';
-  this.hp -= value; this.attackFlash = .18;
+  this.hp -= appliedDamage; this.attackFlash = .18;
+  if(value>=22&&this.type!=='runner')this.knockdownTimer=Math.max(this.knockdownTimer,.28);
   this.hitStun = Math.max(this.hitStun,zone==='head'?.14:zone==='limb'?.12:.09);
   this.reactionDuration = zone==='head' ? .3 : zone==='limb' ? .26 : .2;
   this.reactionTimer = this.reactionDuration;
@@ -149,6 +164,9 @@ class Enemy {
    if(limbHit)for(let i=0;i<this.legs.length;i++)this.legs[i].rotation.x+=Math.sin(i*Math.PI)*reaction*.35;
   }
   this.acidEnragedTimer=Math.max(0,this.acidEnragedTimer-dt);
+  if(this.acidLeakTimer>0){this.acidLeakTimer=Math.max(0,this.acidLeakTimer-dt);this.acidLeakTick-=dt;if(this.acidLeakTick<=0){this.acidLeakTick=.72;director.spawnAcidLeak(this);}}
+  this.knockdownTimer=Math.max(0,this.knockdownTimer-dt);
+  this.root.rotation.z=this.knockdownTimer>0?Math.sin((this.knockdownTimer/.28)*Math.PI)*.34:0;
   this.noiseResponseCooldown=Math.max(0,this.noiseResponseCooldown-dt);this.reloadCheckTimer-=dt;this.reloadPressureTimer=Math.max(0,this.reloadPressureTimer-dt);this.underFireTimer=Math.max(0,this.underFireTimer-dt);this.coverCooldown=Math.max(0,this.coverCooldown-dt);this.squadAlertCooldown=Math.max(0,this.squadAlertCooldown-dt);this.tacticalCacheTimer=Math.max(0,this.tacticalCacheTimer-dt);
   this.root.position.y = Math.abs(Math.sin(this.animTime*2)) * (this.type==='brute'?.025:.055);
   this.attackCooldown=Math.max(0,this.attackCooldown-dt); this.attackFlash=Math.max(0,this.attackFlash-dt);
@@ -173,7 +191,9 @@ class Enemy {
    }
   }
   const reloadPressure=this.reloadPressureTimer>0;
-  const moveSpeed=this.speed*(reloadPressure?(this.type==='runner'?1.3:this.type==='stalker'?1.2:this.type==='brute'?1.08:1.04):1)*(this.type==='spitter'&&this.acidEnragedTimer>0?1.12:1);
+  const lostLegs=this.type==='runner'?this.initialLegCount-this.legs.length:0;
+  const limbSpeed=this.type==='runner'?Math.max(.52,1-lostLegs*.16):1;
+  const moveSpeed=this.speed*limbSpeed*(reloadPressure?(this.type==='runner'?1.3:this.type==='stalker'?1.2:this.type==='brute'?1.08:1.04):1)*(this.type==='spitter'&&this.acidEnragedTimer>0?1.12:1);
   const desiredRange=this.type==='spitter' ? (this.acidEnragedTimer > 0 ? 6.4 : 5.7) : this.stats.range*.78;
   if(this.awareness==='patrol'&&this.root.position.distanceTo(this.patrolTarget)<1.05){const angle=Math.random()*Math.PI*2,radius=2.2+Math.random()*3.2;this.patrolTarget.set(this.homePosition.x+Math.cos(angle)*radius,0,this.homePosition.z+Math.sin(angle)*radius);this.repathTimer=0;}
   if(this.underFireTimer<=0)this.coverGoal=null;
@@ -217,7 +237,7 @@ class Enemy {
    }
    if(this.type!=='spitter'||distance>=desiredRange) return;
   }
-  if(distance<.001 || this.hitStun>0)return;
+  if(distance<.001 || this.hitStun>0 || this.knockdownTimer>0)return;
   while(this.pathIndex<this.path.length&&this.root.position.distanceToSquared(this.path[this.pathIndex])<.42*.42)this.pathIndex++;
   let waypoint=this.path[this.pathIndex];
   if(!waypoint){
@@ -396,6 +416,12 @@ export class EnemyDirector {
   mesh.position.copy(origin);mesh.position.y=.72;this.game.scene.add(mesh);
   const direction=new THREE.Vector3(target.x-origin.x,0,target.z-origin.z).normalize();
   this.projectiles.push({mesh,velocity:direction.multiplyScalar(7.5),life:3,damage:12});
+ }
+ spawnAcidLeak(enemy){
+  if(!enemy||enemy.dead)return;
+  const position=enemy.root.position.clone();position.y=.34;
+  this.spawnBioEffect(position,'spitter',4,.55,new THREE.Vector3(0,-.2,0));
+  this.spawnBioDecal(enemy.root.position,'spitter',.72);
  }
  spawnBioImpact(position,enemy,zone,direction){
   const type=enemy?.type||'stalker';
