@@ -11,7 +11,7 @@ export function createFacility(scene){
  wall(0,-22,46,1);wall(0,22,46,1);wall(-23,0,1,44);wall(23,0,1,44);wall(-10,-7,1,28);wall(10,7,1,28);wall(0,7,19,1);wall(0,-16,19,1);
  for(let i=0;i<8;i++){const x=-18+(i%4)*12,z=-17+Math.floor(i/4)*34;add(new THREE.BoxGeometry(2.3,1.7,2.2),steel,x,.85,z,true,true);add(new THREE.BoxGeometry(1.7,.12,1.6),dark,x,1.78,z);}
  const fuelMat=standard(0x8b492e,.48,.62);
- for(const [x,z] of [[-18,-4],[18,4],[-18,4],[18,-4]]){const barrel=add(new THREE.CylinderGeometry(.42,.42,1.15,12),fuelMat,x,.58,z,true,true);barrel.userData.explosive=true;barrel.userData.detonated=false;add(new THREE.CylinderGeometry(.44,.44,.08,12),steel,x,1.18,z,false);}
+ for(const [x,z] of [[-18,-4],[18,4],[-18,4],[18,-4]]){const barrel=add(new THREE.CylinderGeometry(.42,.42,1.15,12),fuelMat.clone(),x,.58,z,true,true);barrel.userData.explosive=true;barrel.userData.detonated=false;add(new THREE.CylinderGeometry(.44,.44,.08,12),steel,x,1.18,z,false);}
 
  for(let x=-17;x<=17;x+=8){add(new THREE.BoxGeometry(2.1,2.4,1.2),dark,x,1.2,1.5,true,true);add(new THREE.BoxGeometry(1.7,.08,.9),steel,x,2.43,1.5);}
  for(let z=-18;z<=18;z+=9)add(new THREE.BoxGeometry(44,.2,.35),steel,0,3.8,z);
