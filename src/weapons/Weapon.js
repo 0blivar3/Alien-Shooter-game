@@ -18,6 +18,7 @@ export class Weapon {
   };
   this.current='rifle';
   this.previousSwitchKeys=new Set();
+  this.previousReload=false;
   this.tracers=[];
   this.ray=new THREE.Raycaster();
   this.flash=new THREE.PointLight(0xffb36b,0,7);
@@ -40,7 +41,9 @@ export class Weapon {
   this.previousSwitchKeys=new Set(['Digit1','Digit2','Digit3','KeyQ'].filter(code=>keys.has(code)));
   const state=this.state,config=this.config;
   state.cooldown=Math.max(0,state.cooldown-dt);
-  if(keys.has('KeyR')&&state.mag<config.magSize&&state.reserve>0&&state.reloadRemaining<=0){
+  const reloadPressed=keys.has('KeyR')&&!this.previousReload;
+  this.previousReload=keys.has('KeyR');
+  if(reloadPressed&&state.mag<config.magSize&&state.reserve>0&&state.reloadRemaining<=0){
    state.reloadRemaining=config.reloadTime;
    this.game.audio.reload();
   }
